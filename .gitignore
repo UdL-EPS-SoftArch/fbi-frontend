@@ -19,6 +19,7 @@
 
 # production
 /build
+.mcp.json
 
 # misc
 .DS_Store
