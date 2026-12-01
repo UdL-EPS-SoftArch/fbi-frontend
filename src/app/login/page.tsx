@@ -35,11 +35,12 @@ export default function LoginPage() {
         const service = new UsersService(clientAuthProvider());
         const user = await service.getCurrentUser();
         setUser(user);
+        return user;
     }
 
     const onSubmit: SubmitHandler<FormValues> = (data) => {
-        login(data.username, data.password).then(() => {
-            router.push(`/users/${data.username}`);
+        login(data.username, data.password).then((user) => {
+            router.push(user?.uri ?? `/users/${data.username}`);
         }).catch(() => {
             deleteCookie("MYAPP_AUTH");
             setErrorMessage("Login failed");
