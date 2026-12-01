@@ -1,0 +1,33 @@
+import type { AuthProvider } from "@/lib/authProvider";
+import type { PageParams, PageResult } from "@/types/page";
+import type { Subject } from "@/types/subject";
+import type { Test, TestInput } from "@/types/test";
+import type { User } from "@/types/user";
+import { HalService } from "./halService";
+
+export class TestService extends HalService<Test> {
+    constructor(authProvider: AuthProvider) {
+        super(authProvider, "tests");
+    }
+
+    getTests(params?: PageParams): Promise<PageResult<Test>> { return this.list(params); }
+    getTestById(id: string): Promise<Test> { return this.getById(id); }
+    createTest(test: TestInput): Promise<Test> { return this.create(test); }
+    updateTest(test: Test | string, changes: Partial<TestInput>): Promise<Test> {
+        return this.update(test, changes);
+    }
+    replaceTest(test: Test | string, payload: TestInput): Promise<Test> { return this.replace(test, payload); }
+    deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
+
+    // Backend searches
+    getTestsByAuthor(author: User, params?: PageParams): Promise<PageResult<Test>> {
+        return this.search("findByAuthor", { user: author.uri ?? "" }, params);
+    }
+    searchTests(text: string, params?: PageParams): Promise<PageResult<Test>> {
+        return this.search("findByTitleContaining", { text }, params);
+    }
+
+    // HAL links
+    getTestSubject(test: Test): Promise<Subject> { return this.followOne<Subject>(test, "subject"); }
+    getTestAuthor(test: Test): Promise<User> { return this.followOne<User>(test, "author"); }
+}

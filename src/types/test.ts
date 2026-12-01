@@ -1,0 +1,33 @@
+import { Resource } from "halfred";
+
+/** Context 2.4.4 (values as serialized by the backend enums). */
+export type TestStatus = "DRAFT" | "PUBLISHED" | "WITHDRAWN";
+export type TestType = "OFFICIAL" | "CUSTOM";
+export type TestDifficulty = "EASY" | "MEDIUM" | "HARD";
+
+export interface TestEntity {
+    uri?: string;
+    title: string;
+    description?: string;
+    difficulty?: TestDifficulty;
+    /** At most 5 tags of at most 30 characters; stored lowercase. */
+    tags?: string[];
+    year?: number;
+    testType: TestType;
+    status: TestStatus;
+    isPublic: boolean;
+    /** Read-only: sum of the question scores. */
+    maxScore?: number;
+    /** Read-only ISO-8601 instants. */
+    publishedAt?: string;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+/** Relations are sent as URIs (`/subjects/1`); the author is set by the server. */
+export type TestInput = Pick<TestEntity, "title" | "description" | "difficulty" | "tags" | "year"> &
+    Partial<Pick<TestEntity, "testType" | "status" | "isPublic">> & {
+    subject: string;
+};
+
+export type Test = TestEntity & Resource;
