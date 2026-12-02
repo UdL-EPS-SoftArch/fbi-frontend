@@ -1,15 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { User } from "@/types/user";
+import { FormError } from "@/components/ui/form-error";
+import { toApiError, type ApiError } from "@/api/apiError";
 import {UsersService} from "@/api/userApi";
+import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import {clientAuthProvider} from "@/lib/authProvider";
+import { useRetryCountdown } from "@/lib/useRetryCountdown";
+import { User } from "@/types/user";
 
 type FormValues = {
     username: string;
@@ -17,25 +21,35 @@ type FormValues = {
     password: string;
 };
 
+const FIELDS = ["username", "email", "password"] as const;
+
 export default function RegistrationPage() {
-    const service = new UsersService(clientAuthProvider())
     const {
         register,
         handleSubmit,
+        setError,
         formState: { errors, isSubmitting },
     } = useForm<FormValues>();
+    const [apiError, setApiError] = useState<ApiError | null>(null);
+    const secondsLeft = useRetryCountdown(apiError);
 
     const router = useRouter();
 
-    const onSubmit: SubmitHandler<FormValues> = (data) => {
-        service.createUser(data as User).then(() => {
+    const onSubmit: SubmitHandler<FormValues> = async (data) => {
+        setApiError(null);
+        try {
+            await new UsersService(clientAuthProvider()).createUser(data as User);
             router.push("/login");
-        })
+        } catch (err) {
+            const failure = toApiError(err);
+            setApiError(failure);
+            applyFieldErrors(failure, setError, FIELDS);
+        }
     };
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-16 bg-white dark:bg-black sm:items-start">
+            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <Card className="w-full max-w-md">
                         <CardHeader>
@@ -43,8 +57,9 @@ export default function RegistrationPage() {
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
+                                <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
                                 <div>
-                                    <Label htmlFor="name">Name</Label>
+                                    <Label htmlFor="username">Name</Label>
                                     <Input
                                         id="username"
                                         {...register("username", { required: "Username is required" })}
@@ -88,7 +103,7 @@ export default function RegistrationPage() {
                                     )}
                                 </div>
 
-                                <Button type="submit" className="mt-2" disabled={isSubmitting}>
+                                <Button type="submit" className="mt-2" disabled={isSubmitting || secondsLeft > 0}>
                                     {isSubmitting ? "Registering..." : "Register"}
                                 </Button>
                             </form>

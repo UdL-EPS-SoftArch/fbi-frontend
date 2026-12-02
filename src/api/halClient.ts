@@ -1,5 +1,7 @@
 import halfred, {Resource} from "halfred";
+import {unstable_rethrow} from "next/navigation";
 import type {AuthProvider} from "@/lib/authProvider";
+import {ApiError, apiErrorFromResponse} from "./apiError";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://127.0.0.1:8080";
 
@@ -13,6 +15,7 @@ export function mergeHalArray<T>(objs: Resource[]): (T & Resource)[] {
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** Throws `ApiError` on any failure, including network ones. Never retries. */
 async function requestHal(
     method: HttpMethod,
     path: string,
@@ -21,22 +24,28 @@ async function requestHal(
 ): Promise<Resource | null> {
     const url = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
     const authorization = await authProvider.getAuth();
-    const res = await fetch(url, {
-        method,
-        headers: {
-            "Accept": "application/hal+json",
-            ...(body !== undefined ? {"Content-Type": "application/json"} : {}),
-            ...(authorization ? {Authorization: authorization} : {}),
-        },
-        ...(body !== undefined ? {body: JSON.stringify(body)} : {}),
-        cache: "no-store",
-    });
-    if (!res.ok) {
-        throw new Error(`HTTP ${res.status} on ${method} ${url}`);
+    try {
+        const res = await fetch(url, {
+            method,
+            headers: {
+                "Accept": "application/hal+json",
+                ...(body !== undefined ? {"Content-Type": "application/json"} : {}),
+                ...(authorization ? {Authorization: authorization} : {}),
+            },
+            ...(body !== undefined ? {body: JSON.stringify(body)} : {}),
+            cache: "no-store",
+        });
+        if (!res.ok) {
+            throw await apiErrorFromResponse(res);
+        }
+        // 204 No Content (or an empty body) is a valid answer to PUT/PATCH/DELETE.
+        const text = res.status === 204 ? "" : await res.text();
+        return text ? halfred.parse(JSON.parse(text)) : null;
+    } catch (error) {
+        unstable_rethrow(error); // let Next.js control-flow errors through
+        if (error instanceof ApiError) throw error;
+        throw new ApiError({status: 0});
     }
-    // 204 No Content (or an empty body) is a valid answer to PUT/PATCH/DELETE.
-    const text = res.status === 204 ? "" : await res.text();
-    return text ? halfred.parse(JSON.parse(text)) : null;
 }
 
 async function requestHalBody(
@@ -47,7 +56,7 @@ async function requestHalBody(
 ): Promise<Resource> {
     const resource = await requestHal(method, path, authProvider, body);
     if (!resource) {
-        throw new Error(`Empty response on ${method} ${path}`);
+        throw new ApiError({status: 502, code: "EMPTY_RESPONSE"});
     }
     return resource;
 }

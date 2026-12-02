@@ -1,13 +1,16 @@
 import Link from "next/link";
 import {UsersService} from "@/api/userApi";
 import {serverAuthProvider} from "@/lib/authProvider";
+import {loadOnServer} from "@/lib/loadOnServer";
 
 export default async function UsersPage() {
     const service = new UsersService(serverAuthProvider)
-    const users = await service.getUsers();
+    const result = await loadOnServer("/users", () => service.getUsers());
+    if (!result.ok) return result.fallback;
+    const users = result.data;
     return (
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-16 bg-white dark:bg-black sm:items-start">
+            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
             <h1 className="text-2xl font-semibold mb-6">Users</h1>
 
