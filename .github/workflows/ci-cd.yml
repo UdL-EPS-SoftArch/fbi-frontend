@@ -2,9 +2,9 @@ name: CI/CD
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev ]
 
 permissions:
   contents: read
@@ -33,17 +33,33 @@ jobs:
         run: npm run lint
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
-      - name: Start Spring backend (spring-template image)
+      - name: Checkout FBI backend (fbi-API)
+        uses: actions/checkout@v5
+        with:
+          repository: UdL-EPS-SoftArch/fbi-API
+          ref: main
+          path: backend
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: backend/pom.xml
+      - name: Build FBI backend
+        run: mvn -B -q package -DskipTests --file backend/pom.xml
+      - name: Start FBI backend
         run: |
-          docker run -d --name backend -p 8080:8080 udlepssoftarch/spring-template:latest
-          for i in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:8080; then
+          JAR=$(ls backend/target/*.jar | grep -v '\.original$' | head -n 1)
+          nohup java -jar "$JAR" > backend.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -s -o /dev/null http://127.0.0.1:8080/subjects; then
               echo "Backend is up"
               exit 0
             fi
             sleep 2
           done
-          docker logs backend
+          cat backend.log
           exit 1
       - name: Build Next.js application
         run: npm run build

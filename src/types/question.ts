@@ -1,0 +1,24 @@
+import { Resource } from "halfred";
+
+export type QuestionType = "SINGLE_CHOICE";
+
+export interface QuestionEntity {
+    uri?: string;
+    questionText: string;
+    questionType: QuestionType;
+    /** Non-negative integer (Context 2.4.3). */
+    score: number;
+    /** Read-only. */
+    orderIndex?: number;
+    /** Read-only. */
+    scored?: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export type QuestionInput = Pick<QuestionEntity, "questionText"> &
+    Partial<Pick<QuestionEntity, "questionType" | "score">> & {
+    test: string;
+};
+
+export type Question = QuestionEntity & Resource;
