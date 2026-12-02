@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
+import { toApiError, type ApiError } from "@/api/apiError";
 import { UsersService } from "@/api/userApi";
+import { FormError } from "@/components/ui/form-error";
 import { clientAuthProvider } from "@/lib/authProvider";
+import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
 import { User } from "@/types/user";
 
 export default function UserDetailPage() {
@@ -12,7 +15,9 @@ export default function UserDetailPage() {
 
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<ApiError | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const redirectOnError = useApiErrorRedirect();
 
     useEffect(() => {
         async function fetchUser() {
@@ -22,14 +27,15 @@ export default function UserDetailPage() {
                 const userService = new UsersService(clientAuthProvider());
                 setUser(await userService.getUserById(userId));
             } catch (err) {
-                console.error(err);
-                setError("Failed to load user data.");
-            } finally {
-                setLoading(false);
+                const apiError = toApiError(err);
+                // Stay on "Loading..." while navigating away.
+                if (redirectOnError(apiError)) return;
+                setError(apiError);
             }
+            setLoading(false);
         }
         fetchUser();
-    }, [userId]);
+    }, [userId, attempt, redirectOnError]);
 
     if (loading) {
         return (
@@ -39,10 +45,14 @@ export default function UserDetailPage() {
         );
     }
 
-    if (!user) {
+    if (error?.status === 404) notFound();
+
+    if (!user || error) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-                <p>{error ?? "User not found."}</p>
+            <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 font-sans dark:bg-black">
+                <div className="w-full max-w-md">
+                    <FormError error={error} onRetry={() => setAttempt((current) => current + 1)}/>
+                </div>
             </div>
         );
     }

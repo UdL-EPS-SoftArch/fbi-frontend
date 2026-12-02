@@ -9,22 +9,29 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
+import { toApiError, type ApiError } from "@/api/apiError";
 import { UsersService } from "@/api/userApi";
+import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
+import { safeReturnTo } from "@/lib/returnTo";
+import { useRetryCountdown } from "@/lib/useRetryCountdown";
 
 type FormValues = {
     username: string;
     password: string;
 };
 
+const FIELDS = ["username", "password"] as const;
+
 export default function LoginPage() {
     const router = useRouter();
     const { setUser } = useAuth();
-    const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>();
-    const [ errorMessage, setErrorMessage ] = useState<string | null>(null);
+    const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<FormValues>();
+    const [ apiError, setApiError ] = useState<ApiError | null>(null);
+    const secondsLeft = useRetryCountdown(apiError);
 
     async function login(username: string, password: string) {
-        setErrorMessage(null);
         const authorization = `Basic ${btoa(`${username}:${password}`)}`;
         setCookie("MYAPP_AUTH", authorization, {
             path: "/",
@@ -38,18 +45,26 @@ export default function LoginPage() {
         return user;
     }
 
-    const onSubmit: SubmitHandler<FormValues> = (data) => {
-        login(data.username, data.password).then((user) => {
-            router.push(user?.uri ?? `/users/${data.username}`);
-        }).catch(() => {
+    const onSubmit: SubmitHandler<FormValues> = async (data) => {
+        setApiError(null);
+        try {
+            const user = await login(data.username, data.password);
+            const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+            // An unsafe (external) returnTo is ignored in favour of the home page.
+            router.push(returnTo === null
+                ? user?.uri ?? `/users/${data.username}`
+                : safeReturnTo(returnTo) ?? "/");
+        } catch (err) {
             deleteCookie("MYAPP_AUTH");
-            setErrorMessage("Login failed");
-        });
+            const failure = toApiError(err);
+            setApiError(failure);
+            applyFieldErrors(failure, setError, FIELDS);
+        }
     };
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-16 bg-white dark:bg-black sm:items-start">
+            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <Card className="w-full max-w-md">
                         <CardHeader>
@@ -57,11 +72,9 @@ export default function LoginPage() {
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-                                {errorMessage && ( // Display error message if present
-                                    <p className="text-sm text-red-600 mt-1">{errorMessage}</p>
-                                )}
+                                <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
                                 <div>
-                                    <Label htmlFor="username">Username</Label> {/* Changed htmlFor to username */}
+                                    <Label htmlFor="username">Username</Label>
                                     <Input
                                         id="username"
                                         {...register("username", { required: "Username is required" })}
@@ -85,7 +98,7 @@ export default function LoginPage() {
                                     )}
                                 </div>
 
-                                <Button type="submit" className="mt-2" disabled={isSubmitting}>
+                                <Button type="submit" className="mt-2" disabled={isSubmitting || secondsLeft > 0}>
                                     {isSubmitting ? "logging in..." : "login"}
                                 </Button>
                             </form>
