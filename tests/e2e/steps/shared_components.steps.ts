@@ -56,19 +56,20 @@ Then(/^"([^"]*)" in the dialog should be (disabled|enabled)$/, async function (n
   else await expect(button).toBeEnabled();
 });
 
-Then(/^the confirmations should be (\d+)$/, async function (count: string) {
+// Cucumber passes a regex group like (\d+) as a number, hence the String(...) below.
+Then(/^the confirmations should be (\d+)$/, async function (count: number) {
   // The demo confirmation takes a moment; this also waits for any (wrong) second call.
-  await expect(this.page.getByTestId('confirm-count')).toHaveText(count);
+  await expect(this.page.getByTestId('confirm-count')).toHaveText(String(count));
   await this.page.waitForTimeout(600);
-  await expect(this.page.getByTestId('confirm-count')).toHaveText(count);
+  await expect(this.page.getByTestId('confirm-count')).toHaveText(String(count));
 });
 
 Then(/^I should see the empty state "([^"]*)"$/, async function (title: string) {
   await expect(this.page.getByRole('region', { name: title })).toBeVisible();
 });
 
-Then(/^the current page should be (\d+)$/, async function (page: string) {
-  await expect(this.page.getByTestId('current-page')).toHaveText(page);
+Then(/^the current page should be (\d+)$/, async function (page: number) {
+  await expect(this.page.getByTestId('current-page')).toHaveText(String(page));
 });
 
 Then(/^"([^"]*)" should be unavailable$/, async function (label: string) {
