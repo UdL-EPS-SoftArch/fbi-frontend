@@ -2,9 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { clientAuthProvider } from "@/lib/authProvider";
-import { UsersService } from "@/api/userApi";
 import { deleteCookie } from "cookies-next";
 import { useAuth } from "@/app/components/authentication";
 import { Avatar } from "@/components/ui/avatar";
@@ -13,33 +10,19 @@ import { faUser } from "@fortawesome/free-solid-svg-icons";
 
 export default function Loginbar() {
     const router = useRouter();
+    // The session itself is restored by AuthProvider; this only shows the result.
+    const {user, setUser, loading} = useAuth();
 
     function logout() {
-        deleteCookie("MYAPP_AUTH");
+        deleteCookie("MYAPP_AUTH", { path: "/" });
         setUser(null);
         router.push("/");
     }
 
-    const {user, setUser} = useAuth();
-
-    useEffect(() => {
-        let mounted = true;
-
-        async function load() {
-            try {
-                const service = new UsersService(clientAuthProvider());
-                const user = await service.getCurrentUser();
-                setUser(user ?? null);
-            } catch {
-                if (mounted) setUser(null);
-            }
-        }
-
-        load();
-        return () => {
-            mounted = false;
-        };
-    }, []);
+    // Avoids flashing the visitor buttons at a logged-in user while the session is restored.
+    if (loading) {
+        return <div className="h-9" aria-hidden="true"/>;
+    }
 
     if (user) {
         return (
