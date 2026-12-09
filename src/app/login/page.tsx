@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { useAuth } from "@/app/components/authentication";
 import { deleteCookie, setCookie } from "cookies-next";
@@ -23,6 +23,17 @@ type FormValues = {
 };
 
 const FIELDS = ["username", "password"] as const;
+
+// Shown to a visitor who was sent here by a protected page (a valid returnTo is present).
+function AccountNotice() {
+    const returnTo = useSearchParams().get("returnTo");
+    if (returnTo === null || safeReturnTo(returnTo) === null) return null;
+    return (
+        <p role="status" className="mb-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+            You need an account to continue
+        </p>
+    );
+}
 
 export default function LoginPage() {
     const router = useRouter();
@@ -71,6 +82,9 @@ export default function LoginPage() {
                             <CardTitle>login</CardTitle>
                         </CardHeader>
                         <CardContent>
+                            <Suspense fallback={null}>
+                                <AccountNotice/>
+                            </Suspense>
                             <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
                                 <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
                                 <div>
