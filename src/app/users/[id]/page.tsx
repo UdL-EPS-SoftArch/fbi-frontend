@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { notFound, useParams } from "next/navigation";
 import { toApiError, type ApiError } from "@/api/apiError";
 import { UsersService } from "@/api/userApi";
+import { LoadingSkeleton } from "@/components/common/loadingSkeleton";
 import { FormError } from "@/components/ui/form-error";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
@@ -28,7 +29,7 @@ export default function UserDetailPage() {
                 setUser(await userService.getUserById(userId));
             } catch (err) {
                 const apiError = toApiError(err);
-                // Stay on "Loading..." while navigating away.
+                // Keep showing the loading placeholder while navigating away.
                 if (redirectOnError(apiError)) return;
                 setError(apiError);
             }
@@ -39,8 +40,8 @@ export default function UserDetailPage() {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-                <p>Loading...</p>
+            <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 font-sans dark:bg-black">
+                <LoadingSkeleton label="Loading user…" className="max-w-md"/>
             </div>
         );
     }

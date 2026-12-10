@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {UsersService} from "@/api/userApi";
+import {EmptyState} from "@/components/common/emptyState";
 import {serverAuthProvider} from "@/lib/authProvider";
 import {loadOnServer} from "@/lib/loadOnServer";
 
@@ -13,6 +14,10 @@ export default async function UsersPage() {
             <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
             <h1 className="text-2xl font-semibold mb-6">Users</h1>
+
+            {users.length === 0 && (
+                <EmptyState title="No users yet" description="Registered users will show up here." className="w-full"/>
+            )}
 
             <ul className="space-y-3 w-full">
                 {users.map((user, i) => (

@@ -56,6 +56,12 @@ Feature: Shared UI components
     Given I open the components page
     Then the loading placeholder "Loading tests…" should be announced
 
+  Scenario: A page uses the shared loading skeleton while it loads
+    Given the backend is slow to answer "/users/1"
+    When I visit "/users/1"
+    Then the loading placeholder "Loading user…" should be announced
+    And I should see the user page for "demo"
+
   Scenario: Form controls can be operated with the keyboard
     Given I open the components page
     When I choose "Databases" in the "Subject" select with the keyboard
