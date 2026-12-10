@@ -22,7 +22,7 @@ export function TakeTest({ test }: { test: TakeTestView }) {
                     const headingId = `${prefix}-q${index}`;
                     return (
                         <li key={question.id}>
-                            <h2 id={headingId} className="mb-3 font-medium break-words">
+                            <h2 id={headingId} className="mb-3 font-terminal text-2xl break-words">
                                 {index + 1}. {question.text}
                             </h2>
                             <RadioGroup aria-labelledby={headingId}>

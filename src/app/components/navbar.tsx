@@ -7,6 +7,9 @@ import { Menu, X } from "lucide-react";
 import { useAuth } from "@/app/components/authentication";
 import Loginbar from "@/app/components/loginbar";
 import { isAdmin, isStudent } from "@/lib/roles";
+import { buttonVariants } from "@/components/ui/button";
+import { LogoSprite } from "@/components/sprites/logoSprite";
+import { cn } from "@/lib/utils";
 
 type NavLink = { href: string; label: string };
 
@@ -66,14 +69,20 @@ export default function Navbar() {
     ];
 
     return (
-        <header className="bg-white border-b shadow-sm dark:bg-black">
-            <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <Link href="/" className="font-bold text-lg">FBI</Link>
+        <header className="bg-surface-1 border-b-4 border-edge">
+            <div className="max-w-[1240px] mx-auto px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href="/" className="flex items-center gap-3">
+                    <LogoSprite/>
+                    <span className="flex flex-col gap-1">
+                        <span className="font-pixel text-lg">FBI</span>
+                        <span className="text-lg leading-none text-muted-foreground">UdL TEST ARCADE</span>
+                    </span>
+                </Link>
 
                 <button
                     ref={toggleRef}
                     type="button"
-                    className="ml-auto md:hidden inline-flex items-center justify-center rounded p-2 text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-800"
+                    className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "ml-auto md:hidden")}
                     aria-expanded={menuOpen}
                     aria-controls="site-menu"
                     aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -85,10 +94,10 @@ export default function Navbar() {
                 {/* Hidden (and so not focusable) on mobile widths until the menu is opened. */}
                 <div
                     id="site-menu"
-                    className={`${menuOpen ? "flex" : "hidden"} w-full flex-col gap-4 md:flex md:w-auto md:flex-1 md:flex-row md:items-center md:gap-6`}
+                    className={`${menuOpen ? "flex" : "hidden"} w-full flex-col gap-4 md:flex md:w-auto md:flex-1 md:flex-row md:flex-wrap md:items-center md:gap-6`}
                 >
                     <nav aria-label="Main">
-                        <ul className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+                        <ul className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-x-5">
                             {links.map(({ href, label }) => {
                                 const active = isActive(pathname, href);
                                 return (
@@ -97,9 +106,13 @@ export default function Navbar() {
                                             href={href}
                                             aria-current={active ? "page" : undefined}
                                             className={
-                                                active
-                                                    ? "text-blue-600 font-medium border-b-2 border-blue-600 pb-1"
-                                                    : "text-gray-600 hover:text-gray-900 transition dark:text-gray-400 dark:hover:text-gray-100"
+                                                // The admin panel stands out as a yellow button (design 4.1).
+                                                href === "/admin"
+                                                    ? cn(buttonVariants({ variant: "highlight", size: "sm" }), active && "underline underline-offset-4")
+                                                    : cn(
+                                                        "inline-flex min-h-11 items-center text-[1.625rem] hover:text-yellow-arcade",
+                                                        active ? "text-yellow-arcade underline decoration-4 underline-offset-8" : "text-cyan-arcade",
+                                                    )
                                             }
                                         >
                                             {label}

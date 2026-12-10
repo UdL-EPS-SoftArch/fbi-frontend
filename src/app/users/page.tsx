@@ -10,8 +10,8 @@ export default async function UsersPage() {
     if (!result.ok) return result.fallback;
     const users = result.data;
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
+        <div className="flex min-h-screen items-center justify-center font-sans">
+            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
             <h1 className="text-2xl font-semibold mb-6">Users</h1>
 
@@ -23,14 +23,14 @@ export default async function UsersPage() {
                 {users.map((user, i) => (
                     <li
                         key={i}
-                        className="p-4 w-full border rounded-lg bg-white shadow-sm hover:shadow transition dark:bg-black"
+                        className="px-dim p-4 w-full bg-card"
                     >
                         <Link className="font-medium" href={user.uri ?? `/users/${user.username}`}>
                             {user.username}
                         </Link>
 
                         {user.email && (
-                            <div className="text-gray-600 text-sm">{user.email}</div>
+                            <div className="text-muted-foreground text-sm">{user.email}</div>
                         )}
                     </li>
                 ))}

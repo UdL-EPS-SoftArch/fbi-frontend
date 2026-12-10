@@ -40,7 +40,7 @@ export default function UserDetailPage() {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 font-sans dark:bg-black">
+            <div className="flex min-h-screen items-center justify-center px-4 font-sans">
                 <LoadingSkeleton label="Loading user…" className="max-w-md"/>
             </div>
         );
@@ -50,7 +50,7 @@ export default function UserDetailPage() {
 
     if (!user || error) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 font-sans dark:bg-black">
+            <div className="flex min-h-screen items-center justify-center px-4 font-sans">
                 <div className="w-full max-w-md">
                     <FormError error={error} onRetry={() => setAttempt((current) => current + 1)}/>
                 </div>
@@ -59,15 +59,15 @@ export default function UserDetailPage() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
+        <div className="flex min-h-screen items-center justify-center font-sans">
             <main
-                className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
+                className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <div className="space-y-4 w-full">
                         <h1 className="text-2xl font-semibold">{user.username}</h1>
 
                         {user.email && (
-                            <p className="text-gray-700">
+                            <p className="text-text-2">
                                 <strong>Email:</strong> {user.email}
                             </p>
                         )}

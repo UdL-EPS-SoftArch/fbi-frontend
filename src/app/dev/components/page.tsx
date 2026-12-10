@@ -51,7 +51,7 @@ export default async function ComponentsPage({ searchParams }: { searchParams: P
             <EmptyState
                 title="No tests yet"
                 description="Tests you create will show up here."
-                action={<Link href="/dev/components" className="text-blue-600 underline">Create a test</Link>}
+                action={<Link href="/dev/components" className="text-cyan-arcade underline">Create a test</Link>}
             />
 
             <section aria-labelledby="demo-loading" className="grid gap-3">
