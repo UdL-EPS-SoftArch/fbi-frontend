@@ -1,9 +1,9 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
-import { deleteCookie } from "cookies-next";
 import { toApiError } from "@/api/apiError";
 import { UsersService } from "@/api/userApi";
 import { clientAuthProvider } from "@/lib/authProvider";
+import { clearCredentials } from "@/lib/credentials";
 import { User } from "@/types/user";
 
 type AuthContextType = {
@@ -34,8 +34,7 @@ export function AuthProvider({ children, }: Readonly<{ children: React.ReactNode
                     // Rejected credentials are cleared, unless a newer login has replaced them meanwhile.
                     // Any other failure (network, 5xx) keeps them so a later reload can still restore the session.
                     if (toApiError(error).status === 401 && await auth.getAuth() === stored) {
-                        deleteCookie("MYAPP_AUTH", { path: "/" });
-                        localStorage.removeItem("MYAPP_AUTH");
+                        clearCredentials();
                     }
                     if (active) setUser(null);
                 }

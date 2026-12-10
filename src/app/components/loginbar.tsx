@@ -1,22 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { deleteCookie } from "cookies-next";
 import { useAuth } from "@/app/components/authentication";
+import { clearCredentials } from "@/lib/credentials";
 import { Avatar } from "@/components/ui/avatar";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faUser } from "@fortawesome/free-solid-svg-icons";
 
 export default function Loginbar() {
-    const router = useRouter();
     // The session itself is restored by AuthProvider; this only shows the result.
-    const {user, setUser, loading} = useAuth();
+    const {user, loading} = useAuth();
 
     function logout() {
-        deleteCookie("MYAPP_AUTH", { path: "/" });
-        setUser(null);
-        router.push("/");
+        clearCredentials();
+        // A full page load, so that nothing of the session survives in memory
+        // (React state or pages kept by the router).
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intended full load
+        window.location.assign("/");
     }
 
     // Avoids flashing the visitor buttons at a logged-in user while the session is restored.
