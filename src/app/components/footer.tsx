@@ -10,14 +10,16 @@ const footerLinks = [
 
 export default function Footer() {
     return (
-        <footer className="border-t bg-white dark:bg-black">
-            <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-bold">FBI</p>
+        <footer className="border-t-4 border-edge bg-surface-1">
+            <div className="max-w-[1240px] mx-auto px-6 py-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <p className="font-pixel text-[0.625rem] leading-5 text-muted-foreground">
+                    FBI · UNIVERSITY OF LLEIDA<br/>GAME OVER IS JUST A CONTINUE
+                </p>
                 <nav aria-label="Footer">
-                    <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400">
+                    <ul className="flex flex-wrap gap-x-6 gap-y-1">
                         {footerLinks.map(({ href, label }) => (
                             <li key={href}>
-                                <Link href={href} className="hover:text-gray-900 dark:hover:text-gray-100 transition">
+                                <Link href={href} className="inline-flex min-h-11 items-center text-cyan-arcade hover:text-yellow-arcade">
                                     {label}
                                 </Link>
                             </li>

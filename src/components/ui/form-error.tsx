@@ -28,7 +28,7 @@ export function FormError({ error, onRetry, shownFields = [] }: Props) {
 
     return (
         <div role="alert"
-             className="w-full rounded-md border border-red-300 bg-red-50 p-3 text-left text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+             className="w-full border-4 border-primary bg-card p-3 text-left text-sm text-danger-text">
             <p>{message}</p>
             {otherFields.length > 0 && (
                 <ul className="mt-1 list-disc pl-5">

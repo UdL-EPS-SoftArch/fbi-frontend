@@ -29,7 +29,7 @@ function AccountNotice() {
     const returnTo = useSearchParams().get("returnTo");
     if (returnTo === null || safeReturnTo(returnTo) === null) return null;
     return (
-        <p role="status" className="mb-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+        <p role="status" className="mb-4 border-4 border-cyan-arcade bg-card p-3 text-sm text-foreground">
             You need an account to continue
         </p>
     );
@@ -69,8 +69,8 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
+        <div className="flex min-h-screen items-center justify-center font-sans">
+            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <Card className="w-full max-w-md">
                         <CardHeader>
@@ -89,7 +89,7 @@ export default function LoginPage() {
                                         {...register("username", { required: "Username is required" })}
                                     />
                                     {errors.username && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.username.message}</p>
+                                        <p className="text-sm text-danger-text mt-1">{errors.username.message}</p>
                                     )}
                                 </div>
 
@@ -103,7 +103,7 @@ export default function LoginPage() {
                                         })}
                                     />
                                     {errors.password && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.password.message}</p>
+                                        <p className="text-sm text-danger-text mt-1">{errors.password.message}</p>
                                     )}
                                 </div>
 

@@ -10,15 +10,15 @@ export type StatusBadgeValue = TestStatus | VisibilityStatus | ReportStatus;
 
 // The text always says the status, so colour is never the only signal.
 const STATUS: Record<StatusBadgeValue, { label: string; className: string }> = {
-    DRAFT: { label: "Draft", className: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" },
-    PUBLISHED: { label: "Published", className: "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100" },
-    WITHDRAWN: { label: "Withdrawn", className: "bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100" },
-    PUBLIC: { label: "Public", className: "bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100" },
-    PRIVATE: { label: "Private", className: "bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100" },
-    PENDING: { label: "Pending", className: "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100" },
-    IN_REVIEW: { label: "In review", className: "bg-violet-100 text-violet-900 dark:bg-violet-900 dark:text-violet-100" },
-    RESOLVED: { label: "Resolved", className: "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100" },
-    DISMISSED: { label: "Dismissed", className: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" },
+    DRAFT: { label: "Draft", className: "bg-edge text-foreground" },
+    PUBLISHED: { label: "Published", className: "bg-green-arcade text-ink-dark" },
+    WITHDRAWN: { label: "Withdrawn", className: "bg-destructive text-white" },
+    PUBLIC: { label: "Public", className: "bg-cyan-arcade text-background" },
+    PRIVATE: { label: "Private", className: "bg-edge-dim text-foreground" },
+    PENDING: { label: "Pending", className: "bg-yellow-arcade text-ink-dark" },
+    IN_REVIEW: { label: "In review", className: "bg-[#ff9d6b] text-ink-dark" },
+    RESOLVED: { label: "Resolved", className: "bg-green-arcade text-ink-dark" },
+    DISMISSED: { label: "Dismissed", className: "bg-edge text-foreground" },
 };
 
 export function statusLabel(status: StatusBadgeValue): string {

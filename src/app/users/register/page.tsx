@@ -48,8 +48,8 @@ export default function RegistrationPage() {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 bg-white dark:bg-black sm:items-start">
+        <div className="flex min-h-screen items-center justify-center font-sans">
+            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-6 sm:px-16 sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <Card className="w-full max-w-md">
                         <CardHeader>
@@ -65,7 +65,7 @@ export default function RegistrationPage() {
                                         {...register("username", { required: "Username is required" })}
                                     />
                                     {errors.username && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.username.message}</p>
+                                        <p className="text-sm text-danger-text mt-1">{errors.username.message}</p>
                                     )}
                                 </div>
 
@@ -83,7 +83,7 @@ export default function RegistrationPage() {
                                         })}
                                     />
                                     {errors.email && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.email.message}</p>
+                                        <p className="text-sm text-danger-text mt-1">{errors.email.message}</p>
                                     )}
                                 </div>
 
@@ -99,7 +99,7 @@ export default function RegistrationPage() {
                                         })}
                                     />
                                     {errors.password && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.password.message}</p>
+                                        <p className="text-sm text-danger-text mt-1">{errors.password.message}</p>
                                     )}
                                 </div>
 
