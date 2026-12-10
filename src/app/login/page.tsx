@@ -4,7 +4,6 @@ import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { useAuth } from "@/app/components/authentication";
-import { deleteCookie, setCookie } from "cookies-next";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +13,7 @@ import { toApiError, type ApiError } from "@/api/apiError";
 import { UsersService } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
+import { clearCredentials, storeCredentials } from "@/lib/credentials";
 import { safeReturnTo } from "@/lib/returnTo";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
 
@@ -44,12 +44,7 @@ export default function LoginPage() {
 
     async function login(username: string, password: string) {
         const authorization = `Basic ${btoa(`${username}:${password}`)}`;
-        setCookie("MYAPP_AUTH", authorization, {
-            path: "/",
-            secure: true,
-            sameSite: "strict",
-            httpOnly: false,
-        });
+        storeCredentials(authorization);
         const service = new UsersService(clientAuthProvider());
         const user = await service.getCurrentUser();
         setUser(user);
@@ -66,7 +61,7 @@ export default function LoginPage() {
                 ? user?.uri ?? `/users/${data.username}`
                 : safeReturnTo(returnTo) ?? "/");
         } catch (err) {
-            deleteCookie("MYAPP_AUTH");
+            clearCredentials();
             const failure = toApiError(err);
             setApiError(failure);
             applyFieldErrors(failure, setError, FIELDS);

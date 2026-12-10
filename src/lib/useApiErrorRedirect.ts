@@ -2,9 +2,9 @@
 
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { deleteCookie } from "cookies-next";
 import type { ApiError } from "@/api/apiError";
 import { useAuth } from "@/app/components/authentication";
+import { clearCredentials } from "./credentials";
 import { loginPath } from "./returnTo";
 
 /**
@@ -17,7 +17,7 @@ export function useApiErrorRedirect(): (error: ApiError) => boolean {
 
     return useCallback((error: ApiError) => {
         if (error.status === 401) {
-            deleteCookie("MYAPP_AUTH");
+            clearCredentials();
             setUser(null);
             router.replace(loginPath(window.location.pathname + window.location.search));
             return true;

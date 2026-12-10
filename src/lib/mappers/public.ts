@@ -1,0 +1,48 @@
+import type { Leaderboard } from "@/types/leaderboard";
+import type { Test, TestType } from "@/types/test";
+import type { User } from "@/types/user";
+
+/*
+ * View models of the public pages. Each one holds only the fields its story lists
+ * (docs/Frontend-User-Stories-FBI.md); pages map to these before passing data to a client component.
+ */
+
+/** FE-COM-03, catalog: title, subject, type, number of questions and year. */
+export type CatalogTestView = {
+    href: string;
+    title: string;
+    subjectName: string;
+    type: TestType;
+    questionCount: number;
+    year: number | null;
+};
+
+export function toCatalogTestView(test: Test, subjectName: string, questionCount: number): CatalogTestView {
+    return {
+        href: test.uri ?? "",
+        title: test.title,
+        subjectName,
+        type: test.testType,
+        questionCount,
+        year: test.year ?? null,
+    };
+}
+
+/** FE-COM-06 / FE-COM-07, leaderboards: position, username and score. */
+export type LeaderboardRowView = { position: number | null; username: string; score: number | null };
+
+/** The username is resolved by the caller: the entry itself does not link to its user. */
+export function toLeaderboardRowView(entry: Leaderboard, username: string): LeaderboardRowView {
+    return { position: entry.rank ?? null, username, score: entry.score ?? null };
+}
+
+/**
+ * FE-COM-08, public profile: username and avatar (badges, positions and published tests are
+ * added by that story). Email and full name are never part of it, even when the backend sends them
+ * to the owner or an administrator.
+ */
+export type PublicProfileView = { username: string; avatarUrl: string | null };
+
+export function toPublicProfileView(user: User & { profilePicture?: string | null }): PublicProfileView {
+    return { username: user.username, avatarUrl: user.profilePicture ?? null };
+}
