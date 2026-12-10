@@ -1,5 +1,6 @@
 import { Given, When, Then, DataTable, IWorld } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
+import type { Route } from 'playwright';
 
 const dialog = (world: IWorld) => world.page.getByRole('dialog');
 const dialogButton = (world: IWorld, name: string) => dialog(world).getByRole('button', { name, exact: true });
@@ -10,6 +11,14 @@ Given('I open the components page', async function () {
   await this.page.waitForFunction(() => {
     const button = document.querySelector('button');
     return button !== null && Object.keys(button).some(key => key.startsWith('__reactFiber'));
+  });
+});
+
+// Delays the browser's calls to the backend (port 8080) for one path, then lets them through.
+Given(/^the backend is slow to answer "([^"]*)"$/, async function (path: string) {
+  await this.page.route((url: URL) => url.port === '8080' && url.pathname === path, async (route: Route) => {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    await route.continue();
   });
 });
 
