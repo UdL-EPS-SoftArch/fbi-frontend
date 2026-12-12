@@ -2,9 +2,9 @@ import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
-import type { Test, TestInput } from "@/types/test";
+import type { Test, TestDetail, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
-import { getHal } from "./halClient";
+import { getHal, mergeHal } from "./halClient";
 import { HalService } from "./halService";
 
 type DetailSubject = {
@@ -22,6 +22,10 @@ export class TestService extends HalService<Test> {
 
     getTests(params?: PageParams): Promise<PageResult<Test>> { return this.list(params); }
     getTestById(id: string): Promise<Test> { return this.getById(id); }
+    /** Public fields only (FE-COM-05): never questions, options or correct answers. */
+    async getTestDetail(id: string): Promise<TestDetail> {
+        return mergeHal<TestDetail>(await getHal(`/tests/${id}?projection=testDetail`, this.authProvider));
+    }
     createTest(test: TestInput): Promise<Test> { return this.create(test); }
     updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {
         return this.update(test, changes, etag);

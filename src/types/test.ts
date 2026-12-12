@@ -32,3 +32,20 @@ export type TestInput = Pick<TestEntity, "title" | "description" | "difficulty" 
 };
 
 export type Test = TestEntity & Resource;
+
+/**
+ * `?projection=testDetail` (US-COM-05): the public fields of a test. The backend never puts questions,
+ * answer options or correct answers in it; `authorName` is only set for custom tests.
+ */
+export interface TestDetailEntity {
+    title: string;
+    subject?: { name: string } | null;
+    year?: number | null;
+    testType: TestType;
+    difficulty?: TestDifficulty | null;
+    tags?: string[] | null;
+    questionCount: number;
+    authorName?: string | null;
+}
+
+export type TestDetail = TestDetailEntity & Resource;
