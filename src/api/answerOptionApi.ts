@@ -12,8 +12,8 @@ export class AnswerOptionService extends HalService<AnswerOption> {
     getAnswerOptions(params?: PageParams): Promise<PageResult<AnswerOption>> { return this.list(params); }
     getAnswerOptionById(id: string): Promise<AnswerOption> { return this.getById(id); }
     createAnswerOption(option: AnswerOptionInput): Promise<AnswerOption> { return this.create(option); }
-    updateAnswerOption(option: AnswerOption | string, changes: Partial<AnswerOptionInput>): Promise<AnswerOption> {
-        return this.update(option, changes);
+    updateAnswerOption(option: AnswerOption | string, changes: Partial<AnswerOptionInput>, etag?: string): Promise<AnswerOption> {
+        return this.update(option, changes, etag);
     }
     replaceAnswerOption(option: AnswerOption | string, payload: AnswerOptionInput): Promise<AnswerOption> {
         return this.replace(option, payload);
@@ -23,6 +23,10 @@ export class AnswerOptionService extends HalService<AnswerOption> {
     // Backend searches (a question has no `options` link)
     getAnswerOptionsByQuestion(question: Question, params?: PageParams): Promise<PageResult<AnswerOption>> {
         return this.search("findByQuestion", { question: question.uri ?? "" }, params);
+    }
+
+    getAnswerKey(questionUri: string, params?: PageParams): Promise<PageResult<AnswerOption & { isCorrect?: boolean }>> {
+        return this.search("findByQuestion", { question: questionUri, projection: "answerKey" }, params);
     }
 
     // HAL links

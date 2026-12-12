@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { toApiError, type PublicationRequirement } from "@/api/apiError";
 import { TestService } from "@/api/testApi";
@@ -63,6 +64,9 @@ export function OfficialTestCard({ id, title, status: initialStatus }: Props) {
                 <h3 className="min-w-0 break-words" id={headingId}>{title}</h3>
                 <span role="status"><StatusBadge status={status}/></span>
             </div>
+            <Button asChild size="sm" variant="outline" className="justify-self-start">
+                <Link href={`/admin/official-tests/${id}/edit`}>Edit</Link>
+            </Button>
             {status === "DRAFT" && (
                 <>
                     <Button

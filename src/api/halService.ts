@@ -1,7 +1,17 @@
 import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageMetadata, PageParams, PageResult } from "@/types/page";
-import { deleteHal, getHal, mergeHal, mergeHalArray, patchHal, postHal, putHal } from "./halClient";
+import { deleteHal, getHal, getHalWithEtag, mergeHal, mergeHalArray, patchHal, postHal, putHal } from "./halClient";
+
+export async function* readPages<T>(load: (page: number) => Promise<PageResult<T>>) {
+    let pageNumber = 0;
+    let totalPages: number;
+    do {
+        const { items, page } = await load(pageNumber++);
+        yield items;
+        totalPages = page.totalPages;
+    } while (pageNumber < totalPages);
+}
 
 /**
  * Shared Spring Data REST plumbing. Each entity service extends it and exposes
@@ -56,14 +66,19 @@ export abstract class HalService<T extends Resource> {
         return mergeHal<T>(await getHal(`/${this.collection}/${id}`, this.authProvider));
     }
 
+    async getVersionedItem(id: string) {
+        const { resource, etag } = await getHalWithEtag(`/${this.collection}/${id}`, this.authProvider);
+        return { item: mergeHal<T>(resource), etag };
+    }
+
     protected async create(payload: object): Promise<T> {
         return mergeHal<T>(await postHal(`/${this.collection}`, payload, this.authProvider));
     }
 
     /** PATCH: partial update. Accepts the entity (its `self` link) or an id. */
-    protected async update(target: Resource | string, changes: object): Promise<T> {
+    protected async update(target: Resource | string, changes: object, etag?: string): Promise<T> {
         const path = this.pathOf(target);
-        const resource = await patchHal(path, changes, this.authProvider);
+        const resource = await patchHal(path, changes, this.authProvider, etag);
         return mergeHal<T>(resource ?? await getHal(path, this.authProvider));
     }
 

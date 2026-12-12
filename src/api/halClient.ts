@@ -21,6 +21,7 @@ async function requestHal(
     path: string,
     authProvider: AuthProvider,
     body?: object,
+    options?: { etag?: string; onHeaders?: (headers: Headers) => void },
 ): Promise<Resource | null> {
     const url = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
     const authorization = await authProvider.getAuth();
@@ -31,6 +32,7 @@ async function requestHal(
                 "Accept": "application/hal+json",
                 ...(body !== undefined ? {"Content-Type": "application/json"} : {}),
                 ...(authorization ? {Authorization: authorization} : {}),
+                ...(options?.etag ? {"If-Match": options.etag} : {}),
             },
             ...(body !== undefined ? {body: JSON.stringify(body)} : {}),
             cache: "no-store",
@@ -40,6 +42,7 @@ async function requestHal(
         }
         // 204 No Content (or an empty body) is a valid answer to PUT/PATCH/DELETE.
         const text = res.status === 204 ? "" : await res.text();
+        options?.onHeaders?.(res.headers);
         return text ? halfred.parse(JSON.parse(text)) : null;
     } catch (error) {
         unstable_rethrow(error); // let Next.js control-flow errors through
@@ -65,13 +68,24 @@ export function getHal(path: string, authProvider: AuthProvider): Promise<Resour
     return requestHalBody("GET", path, authProvider);
 }
 
+export async function getHalWithEtag(
+    path: string, authProvider: AuthProvider,
+): Promise<{ resource: Resource; etag: string | null }> {
+    let etag: string | null = null;
+    const resource = await requestHal("GET", path, authProvider, undefined, {
+        onHeaders: headers => { etag = headers.get("ETag"); },
+    });
+    if (!resource) throw new ApiError({status: 502, code: "EMPTY_RESPONSE"});
+    return { resource, etag };
+}
+
 export function postHal(path: string, body: object, authProvider: AuthProvider): Promise<Resource> {
     return requestHalBody("POST", path, authProvider, body);
 }
 
 /** Returns `null` when the backend answers 204 No Content. */
-export function patchHal(path: string, body: object, authProvider: AuthProvider): Promise<Resource | null> {
-    return requestHal("PATCH", path, authProvider, body);
+export function patchHal(path: string, body: object, authProvider: AuthProvider, etag?: string): Promise<Resource | null> {
+    return requestHal("PATCH", path, authProvider, body, { etag });
 }
 
 /** Returns `null` when the backend answers 204 No Content. */

@@ -12,8 +12,8 @@ export class QuestionService extends HalService<Question> {
     getQuestions(params?: PageParams): Promise<PageResult<Question>> { return this.list(params); }
     getQuestionById(id: string): Promise<Question> { return this.getById(id); }
     createQuestion(question: QuestionInput): Promise<Question> { return this.create(question); }
-    updateQuestion(question: Question | string, changes: Partial<QuestionInput>): Promise<Question> {
-        return this.update(question, changes);
+    updateQuestion(question: Question | string, changes: Partial<QuestionInput>, etag?: string): Promise<Question> {
+        return this.update(question, changes, etag);
     }
     replaceQuestion(question: Question | string, payload: QuestionInput): Promise<Question> {
         return this.replace(question, payload);
