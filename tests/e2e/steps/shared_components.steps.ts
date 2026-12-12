@@ -135,10 +135,6 @@ When(/^I move to the next tab from "([^"]*)"$/, async function (label: string) {
   await this.page.keyboard.press('ArrowRight');
 });
 
-Then(/^I should see "([^"]*)"$/, async function (text: string) {
-  await expect(this.page.getByText(text, { exact: true })).toBeVisible();
-});
-
 Then(/^I should see the tooltip "([^"]*)"$/, async function (text: string) {
   await expect(this.page.getByRole('tooltip').filter({ hasText: text })).toBeVisible();
 });

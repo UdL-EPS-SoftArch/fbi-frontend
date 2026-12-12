@@ -52,10 +52,6 @@ When('the backend recovers', async function () {
   await this.page.unrouteAll();
 });
 
-When(/^I visit "([^"]*)"$/, async function (path: string) {
-  await this.page.goto(`${APP}${path}`);
-});
-
 When('I submit a registration', async function () {
   await this.page.fill('#username', 'someone');
   await this.page.fill('#email', 'someone@sample.app');
