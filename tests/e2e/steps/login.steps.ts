@@ -1,5 +1,34 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
+import type { Page } from 'playwright';
+
+async function openLoginPage(page: Page) {
+  await page.goto('http://localhost:3000/login');
+}
+
+async function submitLogin(page: Page, username: string, password: string) {
+  await page.fill('#username', username);
+  await page.fill('#password', password);
+  await page.click('button[type="submit"]');
+}
+
+async function expectUserPage(page: Page, username: string) {
+  await expect(page.locator('h1')).toContainText(username);
+}
+
+async function loginAs(page: Page, username: string, password: string) {
+  await openLoginPage(page);
+  await submitLogin(page, username, password);
+  await expectUserPage(page, username);
+}
+
+Given('I am logged in as a student', async function () {
+  await loginAs(this.page, 'demo', 'password');
+});
+
+Given('I am logged in as an administrator', async function () {
+  await loginAs(this.page, 'admin', 'password');
+});
 
 Given('I open the main page', async function () {
   await this.page.goto('http://localhost:3000');
@@ -10,15 +39,13 @@ When(/^I click the button "([^"]*)"$/, async function (buttonText: string) {
 });
 
 Given('I open the login page', async function () {
-  await this.page.goto('http://localhost:3000/login');
+  await openLoginPage(this.page);
 });
 
 When(/^I enter "([^"]*)" and "([^"]*)"$/, async function (username: string, password: string) {
-  await this.page.fill('#username', username);
-  await this.page.fill('#password', password);
-  await this.page.click('button[type="submit"]');
+  await submitLogin(this.page, username, password);
 });
 
 Then(/^I should see the user page for "([^"]*)"$/, async function (username: string) {
-  await expect(this.page.locator('h1')).toContainText(username);
+  await expectUserPage(this.page, username);
 });
