@@ -54,10 +54,10 @@ export function toSubjectCardView(subject: Subject): SubjectCardView {
 }
 
 /** FE-COM-01, subject page: its public published tests with the Official/Custom badge. */
-export type SubjectTestView = { title: string; type: TestType; year: number | null };
+export type SubjectTestView = { title: string; type: TestType; year: number | null; href?: string };
 
 export function toSubjectTestView(test: Test): SubjectTestView {
-    return { title: test.title, type: test.testType, year: test.year ?? null };
+    return { title: test.title, type: test.testType, year: test.year ?? null, href: test.uri };
 }
 
 /** FE-COM-03, catalog: title, subject, type, number of questions and year. */

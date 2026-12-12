@@ -48,21 +48,35 @@ export async function createAdminResource(request, path, data) {
  */
 export async function createOfficialDraft(request, subject, title, incomplete = false) {
   const test = await createAdminResource(request, '/tests', { title, subject, testType: 'OFFICIAL', year: 2026 });
+  return { ...test, ...await addPublicationQuestions(request, adminAuth, test.uri, incomplete) };
+}
+
+/** @param {import('playwright').APIRequestContext} request */
+export async function createCustomTest(request, subject, title, { published = false, studentAuthor = true } = {}) {
+  const auth = studentAuthor ? studentAuth : adminAuth;
+  const test = await (await apiRequest(request, auth, '/tests', 'POST', { title, subject, testType: 'CUSTOM' })).json();
+  if (!published) return test;
+
+  const content = await addPublicationQuestions(request, auth, test.uri);
+  await apiRequest(request, auth, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  return { ...test, ...content };
+}
+
+async function addPublicationQuestions(request, auth, test, incomplete = false) {
   const questions = [];
   const optionsByQuestion = [];
+  const create = async (path, data) => (await apiRequest(request, auth, path, 'POST', data)).json();
 
   for (let number = 1; number <= 5; number++) {
-    const question = await createAdminResource(request, '/questions', {
-      test: test.uri, questionText: `Publication question ${number}`, score: 1,
-    });
+    const question = await create('/questions', { test, questionText: `Publication question ${number}`, score: 1 });
     questions.push(question.uri);
     const invalid = incomplete && number === 1;
-    const firstOption = await createAdminResource(request, '/answerOptions', {
+    const firstOption = await create('/answerOptions', {
       question: question.uri, optionText: 'First option', isCorrect: !invalid,
     });
     const options = [firstOption.uri];
     if (!invalid) {
-      const secondOption = await createAdminResource(request, '/answerOptions', {
+      const secondOption = await create('/answerOptions', {
         question: question.uri, optionText: 'Second option', isCorrect: false,
       });
       options.push(secondOption.uri);
@@ -70,7 +84,11 @@ export async function createOfficialDraft(request, subject, title, incomplete = 
     optionsByQuestion.push(options);
   }
 
-  return { uri: test.uri, questions, optionsByQuestion };
+  return { questions, optionsByQuestion };
+}
+
+export function studentApiRequest(request, path, method = 'GET', data) {
+  return apiRequest(request, studentAuth, path, method, data);
 }
 
 /**
@@ -86,5 +104,7 @@ export async function createStudentAttempt(request, test, answer) {
   expect(attempt, 'The test attempt should have a Location header').toBeTruthy();
   await apiRequest(request, studentAuth, '/answerAttempts', 'POST', { attempt, ...answer });
   const submission = await apiRequest(request, studentAuth, attempt, 'PATCH', { status: 'SUBMITTED' });
-  expect((await submission.json()).status).toBe('SUBMITTED');
+  const saved = await submission.json();
+  expect(saved.status).toBe('SUBMITTED');
+  return saved;
 }

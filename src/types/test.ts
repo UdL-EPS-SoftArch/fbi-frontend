@@ -39,7 +39,7 @@ export type Test = TestEntity & Resource;
  */
 export interface TestDetailEntity {
     title: string;
-    subject?: { name: string } | null;
+    subject?: { name: string; _links?: { self?: { href: string } } } | null;
     year?: number | null;
     testType: TestType;
     difficulty?: TestDifficulty | null;
