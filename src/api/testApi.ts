@@ -4,7 +4,14 @@ import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
 import type { Test, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
+import { getHal } from "./halClient";
 import { HalService } from "./halService";
+
+type DetailSubject = {
+    name: string;
+    _links?: { self?: { href: string } };
+};
+type CustomTestEdit = { submittedAttemptCount: number } & Resource;
 
 type OfficialTestListEntry = Pick<Test, "title" | "status"> & Resource;
 
@@ -42,7 +49,15 @@ export class TestService extends HalService<Test> {
         return this.updateTest(id, { status: "PUBLISHED", isPublic: true });
     }
 
+    async getTestDetailSubject(id: string): Promise<DetailSubject> {
+        const detail = await getHal(`/tests/${id}?projection=testDetail`, this.authProvider);
+        return detail.original().subject as DetailSubject;
+    }
+
     // HAL links
+    getCustomTestEdit(test: Test): Promise<CustomTestEdit> {
+        return this.followOne<CustomTestEdit>(test, "customTestEdit");
+    }
     getTestSubject(test: Test): Promise<Subject> { return this.followOne<Subject>(test, "subject"); }
     getTestAuthor(test: Test): Promise<User> { return this.followOne<User>(test, "author"); }
 }
