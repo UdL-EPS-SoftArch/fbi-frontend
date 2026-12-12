@@ -1,11 +1,39 @@
 import type { Leaderboard } from "@/types/leaderboard";
-import type { Test, TestType } from "@/types/test";
+import type { Test, TestDetail, TestDifficulty, TestType } from "@/types/test";
 import type { User } from "@/types/user";
 
 /*
  * View models of the public pages. Each one holds only the fields its story lists
  * (docs/Frontend-User-Stories-FBI.md); pages map to these before passing data to a client component.
  */
+
+/**
+ * FE-COM-05, test detail: title, subject, year, type, number of questions, difficulty, tags and,
+ * for custom tests only, the author's username. Never questions or answers.
+ */
+export type TestDetailView = {
+    title: string;
+    subjectName: string | null;
+    year: number | null;
+    type: TestType;
+    questionCount: number;
+    difficulty: TestDifficulty | null;
+    tags: string[];
+    authorName: string | null;
+};
+
+export function toTestDetailView(detail: TestDetail): TestDetailView {
+    return {
+        title: detail.title,
+        subjectName: detail.subject?.name ?? null,
+        year: detail.year ?? null,
+        type: detail.testType,
+        questionCount: detail.questionCount,
+        difficulty: detail.difficulty ?? null,
+        tags: detail.tags ?? [],
+        authorName: detail.testType === "CUSTOM" ? detail.authorName ?? null : null,
+    };
+}
 
 /** FE-COM-03, catalog: title, subject, type, number of questions and year. */
 export type CatalogTestView = {
