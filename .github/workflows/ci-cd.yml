@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: UdL-EPS-SoftArch/fbi-API
-          ref: main
+          ref: dev
           path: backend
       - name: Set up Java 21
         uses: actions/setup-java@v5
@@ -50,16 +50,20 @@ jobs:
         run: mvn -B -q package -DskipTests --file backend/pom.xml
       - name: Start FBI backend
         run: |
-          JAR=$(ls backend/target/*.jar | grep -v '\.original$' | head -n 1)
-          nohup java -jar "$JAR" > backend.log 2>&1 &
+          docker build --tag fbi-api:e2e backend
+          docker run --detach --name fbi-api-e2e \
+            --publish 127.0.0.1:8080:8080 \
+            --env SPRING_PROFILES_ACTIVE=e2e \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/tests/e2e/config/application-e2e.yml,target=/home/app/config/application-e2e.yml,readonly" \
+            fbi-api:e2e
           for i in $(seq 1 90); do
-            if curl -s -o /dev/null http://127.0.0.1:8080/subjects; then
+            if status=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/subjects) && [ "$status" = 200 ]; then
               echo "Backend is up"
               exit 0
             fi
             sleep 2
           done
-          cat backend.log
+          docker logs fbi-api-e2e
           exit 1
       - name: Build Next.js application
         run: npm run build
