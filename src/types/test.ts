@@ -20,6 +20,7 @@ export interface TestEntity {
     maxScore?: number;
     /** Read-only ISO-8601 instants. */
     publishedAt?: string;
+    validatedAt?: string | null;
     createdAt?: string;
     updatedAt?: string;
 }

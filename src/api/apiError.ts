@@ -1,6 +1,12 @@
 /** Backend field name -> message. */
 export type FieldErrors = Record<string, string>;
 
+export type PublicationRequirement = {
+    code: string;
+    passed: boolean;
+    message: string;
+};
+
 /** Used for a 429 whose `Retry-After` header is missing or not readable (CORS). */
 export const DEFAULT_RETRY_AFTER = 60;
 
@@ -21,6 +27,7 @@ type ApiErrorInit = {
     message?: string;
     fieldErrors?: FieldErrors;
     retryAfter?: number;
+    publicationRequirements?: PublicationRequirement[];
 };
 
 /** Every failed backend request. `status` is 0 when the backend could not be reached. */
@@ -28,17 +35,19 @@ export class ApiError extends Error {
     readonly status: number;
     readonly code: string;
     readonly fieldErrors: FieldErrors;
+    readonly publicationRequirements?: PublicationRequirement[];
     /** Seconds the client was asked to wait. */
     readonly retryAfter?: number;
     /** Epoch milliseconds at which the wait ends. */
     readonly retryAt?: number;
 
-    constructor({ status, code, message, fieldErrors = {}, retryAfter }: ApiErrorInit) {
+    constructor({ status, code, message, fieldErrors = {}, retryAfter, publicationRequirements }: ApiErrorInit) {
         super(message || DEFAULT_MESSAGES[status] || GENERIC_ERROR_MESSAGE);
         this.name = "ApiError";
         this.status = status;
         this.code = code || (status === 0 ? "NETWORK_ERROR" : `HTTP_${status}`);
         this.fieldErrors = fieldErrors;
+        this.publicationRequirements = publicationRequirements;
         this.retryAfter = retryAfter;
         this.retryAt = retryAfter === undefined ? undefined : Date.now() + retryAfter * 1000;
     }
@@ -70,13 +79,20 @@ type ErrorBody = {
     code?: unknown;
     message?: unknown;
     errors?: { property?: unknown; field?: unknown; message?: unknown; defaultMessage?: unknown }[];
+    requirements?: unknown;
 };
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
 
+function isPublicationRequirement(value: unknown): value is PublicationRequirement {
+    if (typeof value !== "object" || value === null) return false;
+    const requirement = value as Partial<PublicationRequirement>;
+    return typeof requirement.code === "string" && typeof requirement.passed === "boolean"
+        && typeof requirement.message === "string";
+}
+
 /**
- * Understands both backend shapes: `{status, code, message}` (login, rate limit)
- * and Spring Data REST validation `{errors: [{property, message}]}`.
+ * Normalizes backend errors and preserves structured validation details.
  */
 export async function apiErrorFromResponse(res: Response): Promise<ApiError> {
     let body: ErrorBody = {};
@@ -96,11 +112,15 @@ export async function apiErrorFromResponse(res: Response): Promise<ApiError> {
     }
 
     const retryAfter = parseRetryAfter(res.headers.get("Retry-After"));
+    const publicationRequirements = body.code === "PUBLICATION_VALIDATION_FAILED" && Array.isArray(body.requirements)
+        ? body.requirements.filter(isPublicationRequirement)
+        : undefined;
     return new ApiError({
         status: res.status,
         code: text(body.code),
         message: text(body.message),
         fieldErrors,
+        publicationRequirements,
         retryAfter: res.status === 429 ? retryAfter ?? DEFAULT_RETRY_AFTER : retryAfter,
     });
 }
