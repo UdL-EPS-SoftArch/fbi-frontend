@@ -96,7 +96,13 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
                                 className="px-dim flex flex-wrap items-center justify-between gap-3 bg-surface-1 p-4"
                             >
                                 <div className="flex min-w-0 flex-col">
-                                    <span className="[overflow-wrap:anywhere]">{test.title}</span>
+                                    {test.type === "CUSTOM" && test.href ? (
+                                        <Link href={test.href} className="text-cyan-arcade underline underline-offset-4 [overflow-wrap:anywhere]">
+                                            {test.title}
+                                        </Link>
+                                    ) : (
+                                        <span className="[overflow-wrap:anywhere]">{test.title}</span>
+                                    )}
                                     {test.year !== null && (
                                         <span className="font-mono text-base tabular-nums text-text-2">{test.year}</span>
                                     )}

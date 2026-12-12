@@ -39,8 +39,8 @@ Feature: Test detail page
     Then the "Start" link should open the take page
     And I should see "Attempts: 1 · Best: 0 / 10"
 
-  Scenario: A draft test is not available, even to its author
-    Given a draft custom test by "demo"
+  Scenario: Another author’s draft test is not available
+    Given a draft custom test by "admin"
     And I am logged in as a student
     When I open the test detail page
     Then I should see the heading "Test not available"

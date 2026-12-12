@@ -7,6 +7,8 @@ import type { User } from "@/types/user";
 import { getHal, mergeHal } from "./halClient";
 import { HalService } from "./halService";
 
+type CustomTestEdit = { submittedAttemptCount: number } & Resource;
+
 type OfficialTestListEntry = Pick<Test, "title" | "status"> & Resource;
 
 export class TestService extends HalService<Test> {
@@ -48,6 +50,9 @@ export class TestService extends HalService<Test> {
     }
 
     // HAL links
+    getCustomTestEdit(test: Test): Promise<CustomTestEdit> {
+        return this.followOne<CustomTestEdit>(test, "customTestEdit");
+    }
     getTestSubject(test: Test): Promise<Subject> { return this.followOne<Subject>(test, "subject"); }
     getTestAuthor(test: Test): Promise<User> { return this.followOne<User>(test, "author"); }
 }
