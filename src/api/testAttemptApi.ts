@@ -4,7 +4,7 @@ import type { Test } from "@/types/test";
 import type { TestAttempt, TestAttemptInput, TestAttemptStatus, TestProgress } from "@/types/testAttempt";
 import type { User } from "@/types/user";
 import { getHal } from "./halClient";
-import { HalService } from "./halService";
+import { HalService, readPages } from "./halService";
 
 /**
  * Grading and submission timestamps are server-side (Context 2.4.3), so
@@ -49,6 +49,15 @@ export class TestAttemptService extends HalService<TestAttempt> {
             if ((await this.getTestAttemptTest(attempt)).uri === testUri) return true;
         }
         return false;
+    }
+
+    async countSubmittedRegularAttempts(testUri: string): Promise<number> {
+        let count = 0;
+        const load = (page: number) => this.search("findByTest", { test: testUri }, { page, size: 100, sort: ["id,asc"] });
+        for await (const attempts of readPages(load)) {
+            count += attempts.filter(attempt => attempt.status === "SUBMITTED" && attempt.attemptType === "REGULAR").length;
+        }
+        return count;
     }
 
     // HAL links

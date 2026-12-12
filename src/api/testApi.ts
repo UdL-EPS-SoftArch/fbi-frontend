@@ -21,8 +21,8 @@ export class TestService extends HalService<Test> {
         return mergeHal<TestDetail>(await getHal(`/tests/${id}?projection=testDetail`, this.authProvider));
     }
     createTest(test: TestInput): Promise<Test> { return this.create(test); }
-    updateTest(test: Test | string, changes: Partial<TestInput>): Promise<Test> {
-        return this.update(test, changes);
+    updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {
+        return this.update(test, changes, etag);
     }
     replaceTest(test: Test | string, payload: TestInput): Promise<Test> { return this.replace(test, payload); }
     deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
@@ -33,6 +33,10 @@ export class TestService extends HalService<Test> {
     }
     searchTests(text: string, params?: PageParams): Promise<PageResult<Test>> {
         return this.search("findByTitleContaining", { text }, params);
+    }
+    /** Published and public tests of the subject, as the backend filters them (FE-COM-01). */
+    getPublicTestsBySubject(subjectId: string, params?: PageParams): Promise<PageResult<Test>> {
+        return this.search("findPublicPublishedBySubject", { subject: `/subjects/${subjectId}` }, params);
     }
 
     getOfficialTestsBySubject(subject: Subject, params?: PageParams): Promise<PageResult<OfficialTestListEntry>> {
