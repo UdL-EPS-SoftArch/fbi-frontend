@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/apiError";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Test } from "@/types/test";
@@ -37,6 +38,23 @@ export class TestAttemptService extends HalService<TestAttempt> {
             count += attempts.filter(attempt => attempt.status === "SUBMITTED" && attempt.attemptType === "REGULAR").length;
         }
         return count;
+    }
+
+    /**
+     * The user's attempt in progress on the test, or `null`. `findByUser` is used (not `findByTest`)
+     * because administrators get everyone's attempts from `findByTest`.
+     */
+    async findMyAttemptInProgress(user: User, testUri: string): Promise<TestAttempt | null> {
+        const { items } = await this.getTestAttemptsByUser(user, { size: 100, sort: ["startedAt,desc"] });
+        for (const attempt of items.filter(item => item.status === "IN_PROGRESS")) {
+            try {
+                if ((await this.getTestAttemptTest(attempt)).uri === testUri) return attempt;
+            } catch (error) {
+                // Tests the user can no longer see (e.g. withdrawn) answer 404: they are not this one.
+                if (!(error instanceof ApiError && error.status === 404)) throw error;
+            }
+        }
+        return null;
     }
 
     // HAL links
