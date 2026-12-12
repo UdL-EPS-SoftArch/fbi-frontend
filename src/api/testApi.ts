@@ -1,9 +1,12 @@
+import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
 import type { Test, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
 import { HalService } from "./halService";
+
+type OfficialTestListEntry = Pick<Test, "title" | "status"> & Resource;
 
 export class TestService extends HalService<Test> {
     constructor(authProvider: AuthProvider) {
@@ -25,6 +28,14 @@ export class TestService extends HalService<Test> {
     }
     searchTests(text: string, params?: PageParams): Promise<PageResult<Test>> {
         return this.search("findByTitleContaining", { text }, params);
+    }
+
+    getOfficialTestsBySubject(subject: Subject, params?: PageParams): Promise<PageResult<OfficialTestListEntry>> {
+        return this.search("adminBySubject", { subject: subject.uri ?? subject.link("self").href, type: "OFFICIAL" }, params);
+    }
+
+    publishOfficialTest(id: string): Promise<Test> {
+        return this.updateTest(id, { status: "PUBLISHED", isPublic: true });
     }
 
     // HAL links
