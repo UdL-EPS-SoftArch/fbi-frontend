@@ -69,7 +69,8 @@ Then('all visible text should meet the AA contrast ratio', async function () {
 });
 
 Then(/^the link "([^"]*)" should have dark text on the accent colour$/, async function (name: string) {
-  const link = this.page.getByRole('link', { name, exact: true });
+  // The site header's button: the home page has its own, highlighted, call to action.
+  const link = this.page.getByRole('banner').getByRole('link', { name, exact: true });
   await expect(link).toHaveCSS('background-color', 'rgb(255, 61, 139)');
   await expect(link).toHaveCSS('color', 'rgb(26, 18, 69)');
 });

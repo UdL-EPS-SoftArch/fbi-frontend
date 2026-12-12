@@ -49,3 +49,15 @@ export interface TestDetailEntity {
 }
 
 export type TestDetail = TestDetailEntity & Resource;
+
+/**
+ * `/featuredTests` (US-COM-02, US-ADM-36): the administrator's selection or, without one, the backend's
+ * fallback list. Only these fields are sent; the detail page is reached through the `self` link.
+ */
+export interface FeaturedTestEntity {
+    title: string;
+    testType: TestType;
+    subject?: { name: string } | null;
+}
+
+export type FeaturedTest = FeaturedTestEntity & Resource;

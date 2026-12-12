@@ -1,7 +1,8 @@
 import type { AuthProvider } from "@/lib/authProvider";
-import type { Leaderboard } from "@/types/leaderboard";
+import type { Leaderboard, LeaderboardSummary } from "@/types/leaderboard";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
+import { getHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
 
 /**
@@ -19,6 +20,12 @@ export class LeaderboardService extends HalService<Leaderboard> {
     // Backend searches
     getLeaderboardsBySubject(subject: Subject): Promise<PageResult<Leaderboard>> {
         return this.search("findBySubjectOrderByRankAsc", { subject: subject.uri ?? "" });
+    }
+
+    /** Public: the top 5 of the global leaderboard (FE-COM-02). */
+    async getGlobalSummary(): Promise<LeaderboardSummary[]> {
+        const resource = await getHal("/leaderboardSummary", this.authProvider);
+        return mergeHalArray<LeaderboardSummary>(resource.embeddedArray("leaderboards") || []);
     }
 
     // HAL links
