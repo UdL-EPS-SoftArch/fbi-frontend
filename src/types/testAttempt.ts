@@ -28,3 +28,14 @@ export type TestAttemptInput = Partial<Pick<TestAttemptEntity, "attemptType">> &
 };
 
 export type TestAttempt = TestAttemptEntity & Resource;
+
+/** One row of `/testAttempts/search/myProgress` (US-EST-35): submitted attempts only. */
+export interface TestProgress {
+    testId: number;
+    title: string;
+    testType: string;
+    attemptCount: number;
+    bestScore: number | null;
+    leaderboardScore: number | null;
+    competitive: boolean;
+}

@@ -1,8 +1,9 @@
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Test } from "@/types/test";
-import type { TestAttempt, TestAttemptInput, TestAttemptStatus } from "@/types/testAttempt";
+import type { TestAttempt, TestAttemptInput, TestAttemptStatus, TestProgress } from "@/types/testAttempt";
 import type { User } from "@/types/user";
+import { getHal } from "./halClient";
 import { HalService, readPages } from "./halService";
 
 /**
@@ -28,6 +29,26 @@ export class TestAttemptService extends HalService<TestAttempt> {
     }
     getTestAttemptsByTest(test: Test, params?: PageParams): Promise<PageResult<TestAttempt>> {
         return this.search("findByTest", { test: test.uri ?? "" }, params);
+    }
+
+    /** The user's submitted attempts and best score on one test, or `null` if none was submitted. */
+    async getMyProgressOnTest(testUri: string): Promise<TestProgress | null> {
+        const query = new URLSearchParams({ test: testUri });
+        const resource = await getHal(`/testAttempts/search/myProgress?${query}`, this.authProvider);
+        const rows = (resource.original().tests as TestProgress[] | undefined) ?? [];
+        return rows.find(row => `/tests/${row.testId}` === testUri) ?? null;
+    }
+
+    /**
+     * Whether `user` has an attempt in progress on the test. `findByUser` is used (not `findByTest`)
+     * because administrators get everyone's attempts from `findByTest`.
+     */
+    async hasAttemptInProgress(user: User, testUri: string): Promise<boolean> {
+        const { items } = await this.getTestAttemptsByUser(user, { size: 100, sort: ["startedAt,desc"] });
+        for (const attempt of items.filter(item => item.status === "IN_PROGRESS")) {
+            if ((await this.getTestAttemptTest(attempt)).uri === testUri) return true;
+        }
+        return false;
     }
 
     async countSubmittedRegularAttempts(testUri: string): Promise<number> {
