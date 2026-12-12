@@ -26,6 +26,10 @@ export class TestService extends HalService<Test> {
     searchTests(text: string, params?: PageParams): Promise<PageResult<Test>> {
         return this.search("findByTitleContaining", { text }, params);
     }
+    /** Published and public tests of the subject, as the backend filters them (FE-COM-01). */
+    getPublicTestsBySubject(subjectId: string, params?: PageParams): Promise<PageResult<Test>> {
+        return this.search("findPublicPublishedBySubject", { subject: `/subjects/${subjectId}` }, params);
+    }
 
     // HAL links
     getTestSubject(test: Test): Promise<Subject> { return this.followOne<Subject>(test, "subject"); }
