@@ -18,10 +18,22 @@ export type TakeTestView = {
 
 export type QuestionWithOptions = { question: Question; options: AnswerOption[] };
 
+/** The attempt in progress: its id, whether the test was withdrawn, and the stored answers by question id. */
+export type TakeAttemptView = {
+    id: string;
+    withdrawn: boolean;
+    answers: Record<string, { answerId: string; optionId: string }>;
+};
+
+/** Numeric id at the end of a HAL URI such as `/questions/12`. */
+export function idOf(uri: string | undefined): string {
+    return uri?.split("/").pop() ?? "";
+}
+
 const byOrder = (a?: number | null, b?: number | null) => (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER);
 
 function toTakeOptionView(option: AnswerOption): TakeOptionView {
-    return { id: option.uri ?? "", text: option.optionText };
+    return { id: idOf(option.uri), text: option.optionText };
 }
 
 export function toTakeTestView(test: Test, entries: QuestionWithOptions[]): TakeTestView {
@@ -31,7 +43,7 @@ export function toTakeTestView(test: Test, entries: QuestionWithOptions[]): Take
         questions: [...entries]
             .sort((a, b) => byOrder(a.question.orderIndex, b.question.orderIndex))
             .map(({ question, options }) => ({
-                id: question.uri ?? "",
+                id: idOf(question.uri),
                 text: question.questionText,
                 options: [...options].sort((a, b) => byOrder(a.orderIndex, b.orderIndex)).map(toTakeOptionView),
             })),
