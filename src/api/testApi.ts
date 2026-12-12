@@ -7,10 +7,6 @@ import type { User } from "@/types/user";
 import { getHal, mergeHal } from "./halClient";
 import { HalService } from "./halService";
 
-type DetailSubject = {
-    name: string;
-    _links?: { self?: { href: string } };
-};
 type CustomTestEdit = { submittedAttemptCount: number } & Resource;
 
 type OfficialTestListEntry = Pick<Test, "title" | "status"> & Resource;
@@ -51,11 +47,6 @@ export class TestService extends HalService<Test> {
 
     publishOfficialTest(id: string): Promise<Test> {
         return this.updateTest(id, { status: "PUBLISHED", isPublic: true });
-    }
-
-    async getTestDetailSubject(id: string): Promise<DetailSubject> {
-        const detail = await getHal(`/tests/${id}?projection=testDetail`, this.authProvider);
-        return detail.original().subject as DetailSubject;
     }
 
     // HAL links

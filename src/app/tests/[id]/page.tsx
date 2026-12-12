@@ -58,7 +58,8 @@ async function loadTest(
     if (
         test.testType === "CUSTOM" &&
         test.status !== "WITHDRAWN" &&
-        user
+        user &&
+        test.link("customTestEdit")
     ) {
         try {
             await tests.getCustomTestEdit(test);
@@ -75,9 +76,8 @@ async function loadTest(
     const attempts = new TestAttemptService(serverAuthProvider);
     const canLoadProgress = user !== null && test.status === "PUBLISHED";
 
-    const [detail, subject, progress, inProgress] = await Promise.all([
+    const [detail, progress, inProgress] = await Promise.all([
         tests.getTestDetail(id),
-        tests.getTestDetailSubject(id),
         canLoadProgress ? attempts.getMyProgressOnTest(testUri) : null,
         canLoadProgress && user
             ? attempts.hasAttemptInProgress(user, testUri)
@@ -89,7 +89,7 @@ async function loadTest(
         editable,
         status: test.status,
         description: test.description,
-        subjectPath: subject._links?.self?.href.match(/\/subjects\/\d+$/)?.[0],
+        subjectPath: detail.subject?._links?.self?.href.match(/\/subjects\/\d+$/)?.[0],
         progress: canLoadProgress
             ? {
                 inProgress,
