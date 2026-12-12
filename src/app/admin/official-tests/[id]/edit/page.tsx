@@ -10,6 +10,8 @@ import { TestAttemptService } from "@/api/testAttemptApi";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireAdmin } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
+import { loadSubjectChoices } from "../../subjectChoices";
+import { detailsOf } from "../../testDetails";
 import type { EditorQuestion } from "./editTypes";
 import { OfficialTestEditor } from "./officialTestEditor";
 
@@ -56,7 +58,8 @@ async function loadEditor(id: string) {
     ]);
 
     return {
-        details: { title: test.title, description: test.description ?? "" },
+        details: detailsOf(test, subject.uri ?? subject.link("self").href),
+        subjectChoices: await loadSubjectChoices(subject),
         questions: editorQuestions,
         attemptCount,
         subjectId: resourceId(subject),
