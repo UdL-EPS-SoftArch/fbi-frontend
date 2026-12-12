@@ -16,8 +16,8 @@ export class TestService extends HalService<Test> {
     getTests(params?: PageParams): Promise<PageResult<Test>> { return this.list(params); }
     getTestById(id: string): Promise<Test> { return this.getById(id); }
     createTest(test: TestInput): Promise<Test> { return this.create(test); }
-    updateTest(test: Test | string, changes: Partial<TestInput>): Promise<Test> {
-        return this.update(test, changes);
+    updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {
+        return this.update(test, changes, etag);
     }
     replaceTest(test: Test | string, payload: TestInput): Promise<Test> { return this.replace(test, payload); }
     deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
