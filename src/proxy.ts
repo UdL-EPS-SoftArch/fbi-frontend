@@ -20,13 +20,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(returnTo ? loginPath(returnTo) : "/login", request.url));
 }
 
-// Student-only routes and the administration area. `:path*` also matches the bare prefix (`/me`).
+// Routes that send visitors through login. `:path*` also matches the bare prefix (`/me`).
 export const config = {
     matcher: [
         "/tests/:id/take",
         "/me/:path*",
         "/my-tests/:path*",
         "/reports/new",
-        "/admin/:path*",
     ],
 };
