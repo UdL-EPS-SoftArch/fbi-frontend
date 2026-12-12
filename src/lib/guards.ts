@@ -24,6 +24,9 @@ async function getSessionUser(): Promise<User | null> {
     }
 }
 
+/** For public pages that change for a logged-in user: the user, or `null` for a visitor. */
+export const getOptionalUser = cache(getSessionUser);
+
 /** Returns the logged-in user (checked against `/identity`) or sends the visitor to the login page. */
 export async function requireUser(returnTo: string): Promise<User> {
     const user = await getSessionUser();
