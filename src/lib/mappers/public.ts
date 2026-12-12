@@ -1,6 +1,6 @@
 import type { Leaderboard } from "@/types/leaderboard";
 import type { Subject } from "@/types/subject";
-import type { Test, TestDetail, TestDifficulty, TestType } from "@/types/test";
+import type { CatalogTest, Test, TestDetail, TestDifficulty, TestType } from "@/types/test";
 import type { User } from "@/types/user";
 
 /*
@@ -70,13 +70,16 @@ export type CatalogTestView = {
     year: number | null;
 };
 
-export function toCatalogTestView(test: Test, subjectName: string, questionCount: number): CatalogTestView {
+/** The catalog row has no `uri` (it is a projection): its self link gives the test's path. */
+export function toCatalogTestView(test: CatalogTest): CatalogTestView {
+    const self = test.link("self")?.href.replace(/\{[^}]*}$/, "") ?? "";
+    const id = self.slice(self.lastIndexOf("/") + 1);
     return {
-        href: test.uri ?? "",
+        href: /^\d+$/.test(id) ? `/tests/${id}` : "",
         title: test.title,
-        subjectName,
+        subjectName: test.subject?.name ?? "",
         type: test.testType,
-        questionCount,
+        questionCount: test.questionCount,
         year: test.year ?? null,
     };
 }
