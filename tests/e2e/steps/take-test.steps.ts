@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import type { APIRequestContext, Page, Request } from 'playwright';
+import type { APIRequestContext, Page, Request, Route } from 'playwright';
 
 const APP = 'http://localhost:3000';
 const API = 'http://127.0.0.1:8080';
@@ -147,4 +147,34 @@ Then('nothing the browser received should reveal the correct answers', async fun
   const leaks = received.filter(({ body }) => CORRECTNESS.test(body)).map(({ url }) => url);
   expect(leaks).toEqual([]);
   expect(await this.page.content()).not.toMatch(CORRECTNESS);
+});
+
+// Submission (FE-EST-02)
+
+Given('the attempt is submitted on the server', async function () {
+  await api(this.page.request, 'demo', this.attempt.uri, 'PATCH', { status: 'SUBMITTED' });
+});
+
+Given('the submission is slow', async function () {
+  // Server actions are POSTs with a `next-action` header; nothing else is posted on this page now.
+  this.submissions = 0;
+  await this.page.route('**/tests/*/take', async (route: Route) => {
+    if (route.request().method() !== 'POST' || !(await route.request().headerValue('next-action'))) return route.continue();
+    this.submissions++;
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+});
+
+Then(/^the attempt should be "([^"]*)" on the server$/, async function (status: string) {
+  await expect.poll(async () => (await api(this.page.request, 'demo', this.attempt.uri)).status).toBe(status);
+});
+
+Then('I should be on the results page of the attempt', async function () {
+  const path = new URL(this.attempt.uri, APP).pathname;
+  await expect(this.page).toHaveURL(new RegExp(`${path.replace('/testAttempts/', '/attempts/')}$`));
+});
+
+Then(/^the browser should have sent (\d+) submissions?$/, async function (count: number) {
+  expect(this.submissions).toBe(count);
 });

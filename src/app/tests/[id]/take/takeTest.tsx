@@ -2,13 +2,15 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ApiError } from "@/api/apiError";
+import { ConfirmDialog } from "@/components/common/confirmDialog";
 import { EmptyState } from "@/components/common/emptyState";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { TakeAttemptView, TakeTestView } from "@/lib/mappers/takeTest";
 import { cn } from "@/lib/utils";
-import { saveAnswer, startAttempt } from "./actions";
+import { saveAnswer, startAttempt, submitAttempt } from "./actions";
 
 type SaveState = { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
 
@@ -64,7 +66,9 @@ function StartPanel({ testId, questionCount }: { testId: string; questionCount: 
 function Attempt({ test, attempt }: { test: TakeTestView; attempt: TakeAttemptView }) {
     const prefix = useId();
     const questions = test.questions;
+    const router = useRouter();
     const [current, setCurrent] = useState(0);
+    const [confirming, setConfirming] = useState(false);
     const [selected, setSelected] = useState<Record<string, string>>(() =>
         Object.fromEntries(Object.entries(attempt.answers).map(([question, answer]) => [question, answer.optionId])));
     const [saved, setSaved] = useState<Record<string, string>>(() =>
@@ -112,6 +116,16 @@ function Attempt({ test, attempt }: { test: TakeTestView; attempt: TakeAttemptVi
                 [questionId]: result.ok ? { kind: "saved" } : { kind: "error", message: result.message },
             }));
         });
+    }
+
+    async function submit() {
+        // Answers still being saved are stored first, so the grade includes them.
+        await Promise.all(Object.values(queues.current));
+        const result = await submitAttempt(attempt.id);
+        if (!result.ok) throw new ApiError({ status: 409, message: result.message });
+        router.push(`/attempts/${attempt.id}`);
+        // Keeps "Submitting…" on screen until the results page replaces this one.
+        await new Promise(() => {});
     }
 
     function choose(questionId: string, optionId: string) {
@@ -221,6 +235,20 @@ function Attempt({ test, attempt }: { test: TakeTestView; attempt: TakeAttemptVi
                     Next
                 </Button>
             </div>
+
+            <Button variant="highlight" size="lg" className="w-fit self-end" onClick={() => setConfirming(true)}>
+                Submit
+            </Button>
+            <ConfirmDialog
+                open={confirming}
+                onOpenChange={setConfirming}
+                title="Submit this test?"
+                itemName={test.title}
+                impact={`${answered} answered, ${total - answered} unanswered. Unanswered questions score zero.`}
+                confirmLabel="Confirm"
+                pendingLabel="Submitting…"
+                onConfirm={submit}
+            />
         </div>
     );
 }
