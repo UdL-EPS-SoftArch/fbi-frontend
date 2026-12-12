@@ -1,11 +1,11 @@
 Feature: FBI backend sessions
 
-  Scenario: A visitor is asked to log in before opening administration
+  Scenario: A visitor cannot open administration
     Given I use a phone screen
     And I am a visitor
     When I go to "/admin"
-    Then I should be on "/login?returnTo=%2Fadmin"
-    And I should see "You need an account to continue"
+    Then I should be on "/forbidden"
+    And I should see "Not authorized"
 
   Scenario: A seeded student cannot open administration
     Given I am logged in as a student
