@@ -27,9 +27,10 @@ Feature: Route protection
     And I should not see "Administration"
 
     Examples:
-      | path            |
-      | /admin          |
-      | /admin/subjects |
+      | path                  |
+      | /admin                |
+      | /admin/subjects       |
+      | /admin/official-tests |
 
   Scenario: A student cannot open the administration area
     Given I open the login page
