@@ -1,4 +1,5 @@
 import type { Leaderboard } from "@/types/leaderboard";
+import type { Subject } from "@/types/subject";
 import type { Test, TestType } from "@/types/test";
 import type { User } from "@/types/user";
 
@@ -6,6 +7,30 @@ import type { User } from "@/types/user";
  * View models of the public pages. Each one holds only the fields its story lists
  * (docs/Frontend-User-Stories-FBI.md); pages map to these before passing data to a client component.
  */
+
+/** FE-COM-01, subjects list: name, short description and number of published tests. */
+export type SubjectCardView = {
+    href: string;
+    name: string;
+    description: string;
+    publishedTestCount: number;
+};
+
+export function toSubjectCardView(subject: Subject): SubjectCardView {
+    return {
+        href: subject.uri ?? "",
+        name: subject.name,
+        description: subject.description ?? "",
+        publishedTestCount: subject.publishedTestCount ?? 0,
+    };
+}
+
+/** FE-COM-01, subject page: its public published tests with the Official/Custom badge. */
+export type SubjectTestView = { title: string; type: TestType; year: number | null };
+
+export function toSubjectTestView(test: Test): SubjectTestView {
+    return { title: test.title, type: test.testType, year: test.year ?? null };
+}
 
 /** FE-COM-03, catalog: title, subject, type, number of questions and year. */
 export type CatalogTestView = {
