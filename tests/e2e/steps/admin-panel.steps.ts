@@ -37,6 +37,15 @@ Then('the administration sidebar should fit on the screen', async function () {
   expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+/**
+ * Closes a report the way the backend allows (US-ADM-28): a pending report is reviewed before it is
+ * resolved, and closing it needs a comment.
+ */
+async function closeReport(request: APIRequestContext, uri: string, status: 'RESOLVED' | 'DISMISSED') {
+  if (status === 'RESOLVED') await adminApiRequest(request, uri, 'PATCH', { status: 'IN_REVIEW' });
+  await adminApiRequest(request, uri, 'PATCH', { status, resolutionComment: 'Checked in the E2E tests.' });
+}
+
 Given('there are open and closed reports about content and the platform', { timeout: 30_000 }, async function () {
   const request = this.page.request as APIRequestContext;
   const stamp = Date.now();
@@ -51,19 +60,19 @@ Given('there are open and closed reports about content and the platform', { time
     createAdminResource(request, '/reports', { reason, ...relations });
 
   const resolved = await createReport('INCORRECT', { test: reportedTest.uri });
-  await adminApiRequest(request, resolved.uri, 'PATCH', { status: 'RESOLVED' });
+  await closeReport(request, resolved.uri, 'RESOLVED');
   await createReport('INCORRECT', { test: reportedTest.uri });
   const inReview = await createReport('INCORRECT', { question: questionTest.questions[0] });
   const platform = await createReport('BUG');
   const dismissed = await createReport('OTHER');
 
   await adminApiRequest(request, inReview.uri, 'PATCH', { status: 'IN_REVIEW' });
-  await adminApiRequest(request, dismissed.uri, 'PATCH', { status: 'DISMISSED' });
+  await closeReport(request, dismissed.uri, 'DISMISSED');
   this.platformReportUri = platform.uri;
 });
 
 When('the last open platform problem is resolved', async function () {
-  await adminApiRequest(this.page.request, this.platformReportUri, 'PATCH', { status: 'RESOLVED' });
+  await closeReport(this.page.request, this.platformReportUri, 'RESOLVED');
 });
 
 Then('the administration sidebar should show no pending counters', async function () {
