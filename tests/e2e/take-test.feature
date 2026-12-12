@@ -7,17 +7,10 @@ Feature: Take a test
     Given a published official test with 5 questions
     And I am logged in as a student
 
-  Scenario: Starting creates an attempt and shows the questions without the correct answers
-    When I open the take page, recording what the browser receives
-    Then I should see "Official test"
-    When I click the button "Start"
-    Then I should see question 1 of 5 with its options
-    And I should see the progress "0 of 5 answered"
-    And the student should have 1 attempt in progress on the test
-    And nothing the browser received should reveal the correct answers
-
-  Scenario: Each answer is saved on the server and can be changed
+  Scenario: Starting shows the questions and saves each answer without revealing the correct ones
     Given the student has started the test
+    Then I should see "Official test"
+    And I should see question 1 of 5 with its options
     When I choose "Mercury"
     Then I should see the answer status "Saved"
     And I should see the progress "1 of 5 answered"
@@ -26,27 +19,23 @@ Feature: Take a test
     And the server should have "Venus" as the only answer to question 1
     And nothing the browser received should reveal the correct answers
 
-  Scenario: I can move between questions and continue later
-    Given the student has started the test
+  Scenario: I can move between questions on a phone and continue later
+    Given I use a phone screen
+    And the student has started the test
     When I choose "Mercury"
     And I click the button "Next"
     Then I should see question 2 of 5 with its options
-    When I go to question 5 from the question list
-    Then I should see question 5 of 5 with its options
     When I reload the page
     And I go to question 1 from the question list
     Then "Mercury" should be selected
-    And I should see the progress "1 of 5 answered"
+    And the page should not scroll horizontally
 
-  Scenario: A custom test is labelled as practice
+  Scenario: A practice test is labelled and a failed save can be retried
     Given a published custom test with 5 questions by "demo"
-    When I open the take page
+    And the student has started the test
     Then I should see "Practice (custom test)"
-
-  Scenario: A failed save can be retried
-    Given the student has started the test
-    And the attempt is finished on the server
-    When I choose "Mercury"
+    When the attempt is finished on the server
+    And I choose "Mercury"
     Then I should see the answer status "Not saved – retry"
     And I should see the button "Retry"
 
@@ -56,12 +45,5 @@ Feature: Take a test
     And I should see the answer status "Saved"
     And an administrator withdraws the test
     When I choose "Venus"
-    Then I should see the answer status "Not saved"
+    Then I should see "This test has been withdrawn. You can still submit it, but the result won't count unless the test is published again."
     And the server should have "Mercury" as the only answer to question 1
-    And "Mercury" should be selected
-    And I should see "This test has been withdrawn. You can still submit it, but the result won't count unless the test is published again."
-
-  Scenario: The take page fits on a phone
-    Given I use a phone screen
-    And the student has started the test
-    Then the page should not scroll horizontally

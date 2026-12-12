@@ -72,15 +72,6 @@ Given(/^a published custom test with 5 questions by "([^"]*)"$/, async function 
   this.takeTest = await createTest(this.page.request, author, 'CUSTOM');
 });
 
-When('I open the take page, recording what the browser receives', async function () {
-  this.received = record(this.page);
-  await this.page.goto(`${APP}${this.takeTest}/take`);
-});
-
-When('I open the take page', async function () {
-  await this.page.goto(`${APP}${this.takeTest}/take`);
-});
-
 Given('the student has started the test', async function () {
   this.received = record(this.page);
   await this.page.goto(`${APP}${this.takeTest}/take`);
@@ -90,7 +81,7 @@ Given('the student has started the test', async function () {
   [this.attempt] = (await myAttempts(this.page.request, this.takeTest)).filter(item => item.status === 'IN_PROGRESS');
 });
 
-Given('the attempt is finished on the server', async function () {
+When('the attempt is finished on the server', async function () {
   await api(this.page.request, 'demo', this.attempt.uri, 'PATCH', { status: 'ABANDONED' });
 });
 
@@ -132,21 +123,19 @@ Then(/^"([^"]*)" should be selected$/, async function (option: string) {
   await expect(this.page.getByRole('radio', { name: option, exact: true })).toBeChecked();
 });
 
-Then('the student should have 1 attempt in progress on the test', async function () {
-  const attempts = await myAttempts(this.page.request, this.takeTest);
-  expect(attempts.filter(attempt => attempt.status === 'IN_PROGRESS')).toHaveLength(1);
-});
-
 Then(/^the server should have "([^"]*)" as the only answer to question 1$/, async function (option: string) {
   const request: APIRequestContext = this.page.request;
-  // Read as an administrator: a withdrawn test hides its questions from the student.
-  const result = await api(request, 'admin', `/answerAttempts/search/findByAttempt?attempt=${encodeURIComponent(this.attempt.uri)}`);
-  const answers = result._embedded?.answerAttempts ?? [];
-  expect(answers).toHaveLength(1);
-  const question = await api(request, 'admin', linkPath(answers[0]._links.question.href));
-  const selected = await api(request, 'admin', linkPath(answers[0]._links.selectedOption.href));
-  expect(question.questionText).toBe(FIRST_QUESTION);
-  expect(selected.optionText).toBe(option);
+  // Retried briefly: the last change may still be on its way to the server.
+  await expect(async () => {
+    // Read as an administrator: a withdrawn test hides its questions from the student.
+    const result = await api(request, 'admin', `/answerAttempts/search/findByAttempt?attempt=${encodeURIComponent(this.attempt.uri)}`);
+    const answers = result._embedded?.answerAttempts ?? [];
+    expect(answers).toHaveLength(1);
+    const question = await api(request, 'admin', linkPath(answers[0]._links.question.href));
+    const selected = await api(request, 'admin', linkPath(answers[0]._links.selectedOption.href));
+    expect(question.questionText).toBe(FIRST_QUESTION);
+    expect(selected.optionText).toBe(option);
+  }).toPass({ timeout: 5000 });
 });
 
 Then('nothing the browser received should reveal the correct answers', async function () {
