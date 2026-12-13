@@ -8,6 +8,7 @@ import { TestService } from "@/api/testApi";
 import { TestAttemptService } from "@/api/testAttemptApi";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireAdmin } from "@/lib/guards";
+import { detailsOf, sameDetails } from "../../testDetails";
 import type { OfficialTestEdit } from "./editTypes";
 
 function checkId(id: string) {
@@ -24,9 +25,14 @@ export async function prepareOfficialTestEdits(id: string, edits: OfficialTestEd
     await requireAdmin();
     try {
         checkId(id);
-        const { item: test, etag: testEtag } = await new TestService(serverAuthProvider).getVersionedItem(id);
+        const tests = new TestService(serverAuthProvider);
+        const { item: test, etag: testEtag } = await tests.getVersionedItem(id);
         if (test.testType !== "OFFICIAL") throw new ApiError({ status: 404 });
 
+        const storedDetails = async () => {
+            const subject = await tests.getTestSubject(test);
+            return detailsOf(test, subject.uri ?? subject.link("self").href);
+        };
         const questions = new QuestionService(serverAuthProvider);
         const options = new AnswerOptionService(serverAuthProvider);
         const attempts = new TestAttemptService(serverAuthProvider);
@@ -34,10 +40,7 @@ export async function prepareOfficialTestEdits(id: string, edits: OfficialTestEd
             attempts.countSubmittedRegularAttempts(`/tests/${id}`),
             Promise.all(edits.map(async edit => {
                 if (edit.kind === "details") {
-                    return requireVersion(
-                        test.title === edit.previous.title && (test.description ?? "") === edit.previous.description,
-                        testEtag,
-                    );
+                    return requireVersion(sameDetails(await storedDetails(), edit.previous), testEtag);
                 }
 
                 checkId(edit.questionId);

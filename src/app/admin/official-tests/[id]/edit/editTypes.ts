@@ -1,7 +1,6 @@
-export type TestDetails = {
-    title: string;
-    description: string;
-};
+import type { OfficialTestDetails } from "../../testDetails";
+
+export type TestDetails = OfficialTestDetails;
 
 export type QuestionValues = {
     score: number;

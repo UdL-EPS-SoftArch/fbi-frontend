@@ -5,6 +5,7 @@ import { SubjectService } from "@/api/subjectApi";
 import { TestService } from "@/api/testApi";
 import { EmptyState } from "@/components/common/emptyState";
 import { Pagination } from "@/components/common/pagination";
+import { buttonVariants } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireAdmin } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
@@ -46,6 +47,9 @@ export default async function OfficialTestsPage({ searchParams }: Props) {
             <div className="grid gap-6">
                 <h1>Official tests</h1>
                 <Link className="justify-self-start underline" href={path}>Choose another subject</Link>
+                <Link className={buttonVariants({ className: "justify-self-start" })} href={`${path}/new?subject=${subject}`}>
+                    New official test
+                </Link>
                 <h2 className="break-words">{selected.name}</h2>
                 {tests.items.length === 0 && <EmptyState title="No official tests on this page"/>}
                 <div className="grid gap-4">
@@ -69,6 +73,7 @@ export default async function OfficialTestsPage({ searchParams }: Props) {
     return (
         <div className="grid gap-6">
             <h1>Official tests</h1>
+            <Link className={buttonVariants({ className: "justify-self-start" })} href={`${path}/new`}>New official test</Link>
             <h2>Choose a subject</h2>
             {items.length > 0 ? (
                 <ul className="grid gap-2">

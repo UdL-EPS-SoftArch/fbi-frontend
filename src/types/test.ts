@@ -9,10 +9,12 @@ export interface TestEntity {
     uri?: string;
     title: string;
     description?: string;
-    difficulty?: TestDifficulty;
+    difficulty?: TestDifficulty | null;
     /** At most 5 tags of at most 30 characters; stored lowercase. */
     tags?: string[];
     year?: number;
+    /** Official tests: where the content comes from, e.g. "Final exam, June 2025" (at most 200 characters). */
+    source?: string | null;
     testType: TestType;
     status: TestStatus;
     isPublic: boolean;
@@ -26,7 +28,7 @@ export interface TestEntity {
 }
 
 /** Relations are sent as URIs (`/subjects/1`); the author is set by the server. */
-export type TestInput = Pick<TestEntity, "title" | "description" | "difficulty" | "tags" | "year"> &
+export type TestInput = Pick<TestEntity, "title" | "description" | "difficulty" | "tags" | "year" | "source"> &
     Partial<Pick<TestEntity, "testType" | "status" | "isPublic">> & {
     subject: string;
 };
