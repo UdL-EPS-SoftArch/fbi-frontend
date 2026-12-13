@@ -4,7 +4,7 @@ import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
 import type { CatalogQuery, CatalogTest, CustomTestInput, FeaturedTest, MyTest, Test, TestDetail, TestInput, TestStatus } from "@/types/test";
 import type { User } from "@/types/user";
-import { getHal, mergeHal, mergeHalArray } from "./halClient";
+import { getHal, mergeHal, mergeHalArray, postHal } from "./halClient";
 import { HalService } from "./halService";
 
 type CustomTestEdit = { submittedAttemptCount: number } & Resource;
@@ -27,6 +27,10 @@ export class TestService extends HalService<Test> {
         const resource = await getHal("/featuredTests", this.authProvider);
         return mergeHalArray<FeaturedTest>(resource.embeddedArray("tests") || []);
     }
+    async validateOfficialDraft(id: string): Promise<void> {
+        await postHal("/test-validations", { test: `/tests/${id}` }, this.authProvider);
+    }
+
     createTest(test: TestInput): Promise<Test> { return this.create(test); }
     createCustomTest({ title, subject, description, difficulty, tags }: CustomTestInput): Promise<Test> {
         return this.create({ title, subject, description, difficulty, tags, testType: "CUSTOM", status: "DRAFT", isPublic: false });

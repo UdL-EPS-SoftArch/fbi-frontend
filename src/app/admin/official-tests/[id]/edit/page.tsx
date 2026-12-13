@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { questionRow } from "@/types/question";
 import type { Resource } from "halfred";
 import { AnswerOptionService } from "@/api/answerOptionApi";
-import { ApiError } from "@/api/apiError";
 import { readPages } from "@/api/halService";
 import { QuestionService } from "@/api/questionApi";
 import { TestService } from "@/api/testApi";
 import { TestAttemptService } from "@/api/testAttemptApi";
+import { buttonVariants } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireAdmin } from "@/lib/guards";
+import { loadEditorQuestion } from "@/lib/loadEditorQuestion";
 import { loadOnServer } from "@/lib/loadOnServer";
 import { loadSubjectChoices } from "../../subjectChoices";
 import { detailsOf } from "../../testDetails";
@@ -20,7 +20,7 @@ function resourceId(resource: Resource) {
     return resource.link("self").href.split("/").at(-1)!;
 }
 
-async function loadEditor(id: string) {
+async function loadEditor(id: string, username: string) {
     const tests = new TestService(serverAuthProvider);
     const test = await tests.getTestById(id);
     if (test.testType !== "OFFICIAL") notFound();
@@ -32,28 +32,16 @@ async function loadEditor(id: string) {
     async function loadQuestions() {
         const result: EditorQuestion[] = [];
         for await (const items of readPages(page => questions.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
-            const batch = await Promise.all(items.map(async question => {
-                const questionId = resourceId(question);
-                const { items: answers } = await options.getAnswerKey(`/questions/${questionId}`, { size: 50 });
-                if (answers.some(answer => typeof answer.isCorrect !== "boolean")) {
-                    throw new ApiError({ status: 502 });
-                }
-                const correct = answers.find(answer => answer.isCorrect);
-                return {
-                    ...questionRow(question),
-                    answerId: correct ? resourceId(correct) : "",
-                    options: answers.map(answer => ({ id: resourceId(answer), text: answer.optionText })),
-                };
-            }));
-            result.push(...batch);
+            result.push(...await Promise.all(items.map(question => loadEditorQuestion(question, options))));
         }
         return result;
     }
 
-    const [editorQuestions, attemptCount, subject] = await Promise.all([
+    const [editorQuestions, attemptCount, subject, author] = await Promise.all([
         loadQuestions(),
         attempts.countSubmittedRegularAttempts(`/tests/${id}`),
         tests.getTestSubject(test),
+        test.status === "DRAFT" ? null : tests.getTestAuthor(test),
     ]);
 
     return {
@@ -62,21 +50,30 @@ async function loadEditor(id: string) {
         questions: editorQuestions,
         attemptCount,
         subjectId: resourceId(subject),
+        isDraft: test.status === "DRAFT",
+        validatedBy: test.validatedBy,
+        validatedAt: test.validatedAt,
+        canPreviewPublishedTest: author?.username === username,
     };
 }
 
 export default async function EditOfficialTestPage({ params }: { params: Promise<{ id: string }> }) {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = await params;
     if (!/^\d+$/.test(id)) notFound();
-    const result = await loadOnServer(`/admin/official-tests/${id}/edit`, () => loadEditor(id));
+    const result = await loadOnServer(`/admin/official-tests/${id}/edit`, () => loadEditor(id, admin.username));
     if (!result.ok) return result.fallback;
-    const { subjectId, ...editor } = result.data;
+    const { subjectId, canPreviewPublishedTest, ...editor } = result.data;
     return (
         <div className="grid gap-6">
-            <Link href={`/admin/official-tests?subject=${subjectId}`} className="justify-self-start underline">
-                Back to official tests
-            </Link>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link href={`/admin/official-tests?subject=${subjectId}`} className="underline">
+                    Back to official tests
+                </Link>
+                {canPreviewPublishedTest && (
+                    <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
+                )}
+            </div>
             <OfficialTestEditor key={id} id={id} {...editor}/>
         </div>
     );

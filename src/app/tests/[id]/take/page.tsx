@@ -1,15 +1,14 @@
 import { notFound } from "next/navigation";
 import { AnswerAttemptService } from "@/api/answerAttemptApi";
-import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError } from "@/api/apiError";
-import { QuestionService } from "@/api/questionApi";
 import { TestService } from "@/api/testApi";
 import { TestAttemptService } from "@/api/testAttemptApi";
 import { StatusPage } from "@/app/components/statusPage";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
-import { idOf, toTakeTestView, type TakeAttemptView, type TakeTestView } from "@/lib/mappers/takeTest";
+import { loadTakeTestView } from "@/lib/loadTakeTestView";
+import { idOf, type TakeAttemptView, type TakeTestView } from "@/lib/mappers/takeTest";
 import type { Test } from "@/types/test";
 import type { TestAttempt } from "@/types/testAttempt";
 import type { User } from "@/types/user";
@@ -50,17 +49,12 @@ async function loadTakeTest(id: string, user: User): Promise<TakePageView | null
     // A new attempt needs a published test; one already in progress can always be finished.
     if (!attempt && test.status !== "PUBLISHED") return null;
 
-    const { items: questions } = await new QuestionService(serverAuthProvider).getQuestionsByTest(test, { size: 200 });
-    const options = new AnswerOptionService(serverAuthProvider);
-    const [entries, answers] = await Promise.all([
-        Promise.all(questions.map(async (question) => ({
-            question,
-            options: (await options.getAnswerOptionsByQuestion(question, { size: 50 })).items,
-        }))),
+    const [view, answers] = await Promise.all([
+        loadTakeTestView(test),
         attempt ? loadAnswers(attempt) : null,
     ]);
     return {
-        test: toTakeTestView(test, entries),
+        test: view,
         attempt: attempt && answers ? {
             id: idOf(attempt.uri),
             withdrawn: attempt.withdrawn === true || test.status === "WITHDRAWN",
