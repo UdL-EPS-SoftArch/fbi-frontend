@@ -6,6 +6,7 @@ import { readPages } from "@/api/halService";
 import { QuestionService } from "@/api/questionApi";
 import { TestService } from "@/api/testApi";
 import { TestAttemptService } from "@/api/testAttemptApi";
+import { buttonVariants } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireAdmin } from "@/lib/guards";
 import { loadEditorQuestion } from "@/lib/loadEditorQuestion";
@@ -19,7 +20,7 @@ function resourceId(resource: Resource) {
     return resource.link("self").href.split("/").at(-1)!;
 }
 
-async function loadEditor(id: string) {
+async function loadEditor(id: string, username: string) {
     const tests = new TestService(serverAuthProvider);
     const test = await tests.getTestById(id);
     if (test.testType !== "OFFICIAL") notFound();
@@ -36,10 +37,11 @@ async function loadEditor(id: string) {
         return result;
     }
 
-    const [editorQuestions, attemptCount, subject] = await Promise.all([
+    const [editorQuestions, attemptCount, subject, author] = await Promise.all([
         loadQuestions(),
         attempts.countSubmittedRegularAttempts(`/tests/${id}`),
         tests.getTestSubject(test),
+        test.status === "DRAFT" ? null : tests.getTestAuthor(test),
     ]);
 
     return {
@@ -48,21 +50,27 @@ async function loadEditor(id: string) {
         questions: editorQuestions,
         attemptCount,
         subjectId: resourceId(subject),
+        canPreview: test.status === "DRAFT" || author?.username === username,
     };
 }
 
 export default async function EditOfficialTestPage({ params }: { params: Promise<{ id: string }> }) {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = await params;
     if (!/^\d+$/.test(id)) notFound();
-    const result = await loadOnServer(`/admin/official-tests/${id}/edit`, () => loadEditor(id));
+    const result = await loadOnServer(`/admin/official-tests/${id}/edit`, () => loadEditor(id, admin.username));
     if (!result.ok) return result.fallback;
-    const { subjectId, ...editor } = result.data;
+    const { subjectId, canPreview, ...editor } = result.data;
     return (
         <div className="grid gap-6">
-            <Link href={`/admin/official-tests?subject=${subjectId}`} className="justify-self-start underline">
-                Back to official tests
-            </Link>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link href={`/admin/official-tests?subject=${subjectId}`} className="underline">
+                    Back to official tests
+                </Link>
+                {canPreview && (
+                    <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
+                )}
+            </div>
             <OfficialTestEditor key={id} id={id} {...editor}/>
         </div>
     );
