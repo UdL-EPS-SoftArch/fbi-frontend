@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent skills include third-party scripts and examples.
+    ".agents/skills/**",
+    ".claude/skills/**",
   ]),
 ]);
 
