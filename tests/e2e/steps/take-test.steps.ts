@@ -1,0 +1,150 @@
+import { Given, Then, When } from '@cucumber/cucumber';
+import { expect } from '@playwright/test';
+import type { APIRequestContext, Page, Request } from 'playwright';
+
+const APP = 'http://localhost:3000';
+const API = 'http://127.0.0.1:8080';
+const FIRST_QUESTION = 'Which planet is closest to the Sun?';
+// Field names that would reveal the solution. Quotes may be escaped inside the page's embedded data.
+const CORRECTNESS = /isCorrect|is_correct|awardedScore|correctOption|correctAnswer|correctCount|\\?"correct\\?"\s*:/;
+
+async function api(request: APIRequestContext, username: string, path: string, method = 'GET', data?: object) {
+  const response = await request.fetch(new URL(path, API).toString(), {
+    method,
+    headers: {
+      authorization: `Basic ${Buffer.from(`${username}:password`).toString('base64')}`,
+      accept: 'application/hal+json',
+    },
+    data,
+  });
+  expect(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`).toBeTruthy();
+  const text = await response.text();
+  return text ? JSON.parse(text) : {};
+}
+
+/** Five questions of 1 point; the first one is "closest to the Sun" with Mercury (correct) and Venus. */
+async function createTest(request: APIRequestContext, author: string, testType: 'OFFICIAL' | 'CUSTOM') {
+  const stamp = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const subject = await api(request, 'admin', '/subjects', 'POST', { name: `Take subject ${stamp}` });
+  const test = await api(request, author, '/tests', 'POST', {
+    title: `Take test ${stamp}`, testType, year: 2026, subject: subject.uri,
+  });
+  for (let number = 1; number <= 5; number++) {
+    const question = await api(request, author, '/questions', 'POST', {
+      questionText: number === 1 ? FIRST_QUESTION : `Take question ${number}`, score: 1, test: test.uri,
+    });
+    const [right, wrong] = number === 1 ? ['Mercury', 'Venus'] : [`Yes ${number}`, `No ${number}`];
+    await api(request, author, '/answerOptions', 'POST', { optionText: right, isCorrect: true, orderIndex: 1, question: question.uri });
+    await api(request, author, '/answerOptions', 'POST', { optionText: wrong, isCorrect: false, orderIndex: 2, question: question.uri });
+  }
+  await api(request, author, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  return test.uri as string;
+}
+
+/** Keeps every response body the browser receives from now on. */
+function record(page: Page) {
+  const bodies: Promise<{ url: string; body: string }>[] = [];
+  // Only finished requests: the production build leaves some link prefetches open.
+  page.on('requestfinished', (request: Request) => {
+    bodies.push(request.response().then(async response => ({
+      url: request.url(),
+      body: response ? await response.text().catch(() => '') : '',
+    })));
+  });
+  return bodies;
+}
+
+async function myAttempts(request: APIRequestContext, testUri: string) {
+  const result = await api(request, 'demo', `/testAttempts/search/findByTest?test=${encodeURIComponent(testUri)}`);
+  return (result._embedded?.testAttempts ?? []) as { uri: string; status: string }[];
+}
+
+/** Path of a HAL link, without its `{?projection}` template. */
+const linkPath = (href: string) => new URL(href.replace(/\{[^}]*}$/, '')).pathname;
+
+const questionList = (page: Page) => page.getByRole('navigation', { name: 'Questions' });
+
+Given('a published official test with 5 questions', async function () {
+  this.takeTest = await createTest(this.page.request, 'admin', 'OFFICIAL');
+});
+
+Given(/^a published custom test with 5 questions by "([^"]*)"$/, async function (author: string) {
+  this.takeTest = await createTest(this.page.request, author, 'CUSTOM');
+});
+
+Given('the student has started the test', async function () {
+  this.received = record(this.page);
+  await this.page.goto(`${APP}${this.takeTest}/take`);
+  await this.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(this.page.getByRole('radio').first()).toBeVisible();
+  // Kept now: once the test is withdrawn the student can no longer find attempts by test.
+  [this.attempt] = (await myAttempts(this.page.request, this.takeTest)).filter(item => item.status === 'IN_PROGRESS');
+});
+
+When('the attempt is finished on the server', async function () {
+  await api(this.page.request, 'demo', this.attempt.uri, 'PATCH', { status: 'ABANDONED' });
+});
+
+Given('an administrator withdraws the test', async function () {
+  await api(this.page.request, 'admin', `${this.takeTest}?confirmed=true`, 'PATCH', { status: 'WITHDRAWN' });
+});
+
+Then(/^I should see question (\d+) of (\d+) with its options$/, async function (questionNumber: number, totalCount: number) {
+  const [number, total] = [String(questionNumber), String(totalCount)];
+  await expect(this.page.getByRole('heading', { name: `Question ${number} of ${total}` })).toBeVisible();
+  const [right, wrong] = number === '1' ? ['Mercury', 'Venus'] : [`Yes ${number}`, `No ${number}`];
+  if (number === '1') await expect(this.page.getByText(FIRST_QUESTION, { exact: true })).toBeVisible();
+  await expect(this.page.getByRole('radio', { name: right, exact: true })).toBeVisible();
+  await expect(this.page.getByRole('radio', { name: wrong, exact: true })).toBeVisible();
+});
+
+Then(/^I should see the progress "([^"]*)"$/, async function (text: string) {
+  await expect(this.page.getByRole('progressbar')).toHaveAccessibleName(text);
+  await expect(this.page.getByText(text, { exact: true })).toBeVisible();
+});
+
+When(/^I choose "([^"]*)"$/, async function (option: string) {
+  await this.page.getByRole('radio', { name: option, exact: true }).click();
+});
+
+Then(/^I should see the answer status "([^"]*)"$/, async function (text: string) {
+  await expect(this.page.getByRole('status').filter({ hasText: text })).toBeVisible();
+});
+
+Then(/^I should see the button "([^"]*)"$/, async function (name: string) {
+  await expect(this.page.getByRole('button', { name, exact: true })).toBeVisible();
+});
+
+When(/^I go to question (\d+) from the question list$/, async function (number: number) {
+  await questionList(this.page).getByRole('button', { name: new RegExp(`^Question ${number}\\b`) }).click();
+});
+
+Then(/^"([^"]*)" should be selected$/, async function (option: string) {
+  await expect(this.page.getByRole('radio', { name: option, exact: true })).toBeChecked();
+});
+
+Then(/^the server should have "([^"]*)" as the only answer to question 1$/, async function (option: string) {
+  const request: APIRequestContext = this.page.request;
+  // Retried briefly: the last change may still be on its way to the server.
+  await expect(async () => {
+    // Read as an administrator: a withdrawn test hides its questions from the student.
+    const result = await api(request, 'admin', `/answerAttempts/search/findByAttempt?attempt=${encodeURIComponent(this.attempt.uri)}`);
+    const answers = result._embedded?.answerAttempts ?? [];
+    expect(answers).toHaveLength(1);
+    const question = await api(request, 'admin', linkPath(answers[0]._links.question.href));
+    const selected = await api(request, 'admin', linkPath(answers[0]._links.selectedOption.href));
+    expect(question.questionText).toBe(FIRST_QUESTION);
+    expect(selected.optionText).toBe(option);
+  }).toPass({ timeout: 5000 });
+});
+
+Then('nothing the browser received should reveal the correct answers', async function () {
+  // Let the last save finish before reading what was received.
+  await this.page.waitForTimeout(1000);
+  const received: { url: string; body: string }[] = await Promise.all(this.received);
+  // Guards against passing vacuously: the page that carries the options must have been inspected.
+  expect(received.some(({ body }) => body.includes('Mercury'))).toBe(true);
+  const leaks = received.filter(({ body }) => CORRECTNESS.test(body)).map(({ url }) => url);
+  expect(leaks).toEqual([]);
+  expect(await this.page.content()).not.toMatch(CORRECTNESS);
+});
