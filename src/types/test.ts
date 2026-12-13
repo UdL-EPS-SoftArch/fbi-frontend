@@ -52,6 +52,17 @@ export interface TestDetailEntity {
 
 export type TestDetail = TestDetailEntity & Resource;
 
+/** A row of `/tests/search/catalog?projection=catalogTest` (US-COM-03). It has no `uri`: use its self link. */
+export interface CatalogTestEntity {
+    title: string;
+    testType: TestType;
+    year?: number | null;
+    subject?: { name: string } | null;
+    questionCount: number;
+}
+
+export type CatalogTest = CatalogTestEntity & Resource;
+
 /**
  * `/featuredTests` (US-COM-02, US-ADM-36): the administrator's selection or, without one, the backend's
  * fallback list. Only these fields are sent; the detail page is reached through the `self` link.

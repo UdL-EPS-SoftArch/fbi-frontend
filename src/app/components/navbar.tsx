@@ -16,7 +16,7 @@ type NavLink = { href: string; label: string };
 const publicLinks: NavLink[] = [
     { href: "/", label: "Home" },
     { href: "/subjects", label: "Subjects" },
-    { href: "/catalog", label: "Catalog" },
+    { href: "/tests", label: "Catalog" },
     { href: "/leaderboard", label: "Leaderboards" },
 ];
 

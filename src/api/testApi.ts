@@ -2,7 +2,7 @@ import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
-import type { FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
+import type { CatalogTest, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
 import { getHal, mergeHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
@@ -42,6 +42,17 @@ export class TestService extends HalService<Test> {
         return this.search("findByTitleContaining", { text }, params);
     }
     /** Published and public tests of the subject, as the backend filters them (FE-COM-01). */
+    /**
+     * The public catalog (US-COM-03): published public tests only, filtered by the backend, newest first.
+     * The `catalogTest` projection brings the subject name and the number of questions in one request.
+     */
+    async getCatalog(params?: PageParams): Promise<PageResult<CatalogTest>> {
+        const page = await this.search("catalog", { projection: "catalogTest" }, {
+            sort: ["publishedAt,desc", "id,desc"], ...params,
+        });
+        return page as unknown as PageResult<CatalogTest>;
+    }
+
     getPublicTestsBySubject(subjectId: string, params?: PageParams): Promise<PageResult<Test>> {
         return this.search("findPublicPublishedBySubject", { subject: `/subjects/${subjectId}` }, params);
     }
