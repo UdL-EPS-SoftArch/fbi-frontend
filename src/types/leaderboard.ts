@@ -16,3 +16,15 @@ export interface LeaderboardEntity {
 }
 
 export type Leaderboard = LeaderboardEntity & Resource;
+
+/**
+ * `/leaderboardSummary` (US-COM-02): the top 5 of the global leaderboard. Students who chose to be
+ * anonymous come as "Anonymous student" and administrators never appear.
+ */
+export interface LeaderboardSummaryEntity {
+    username: string | null;
+    rank: number;
+    score: number;
+}
+
+export type LeaderboardSummary = LeaderboardSummaryEntity & Resource;

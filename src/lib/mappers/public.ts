@@ -1,6 +1,6 @@
-import type { Leaderboard } from "@/types/leaderboard";
+import type { Leaderboard, LeaderboardSummary } from "@/types/leaderboard";
 import type { Subject } from "@/types/subject";
-import type { Test, TestDetail, TestDifficulty, TestType } from "@/types/test";
+import type { FeaturedTest, Test, TestDetail, TestDifficulty, TestType } from "@/types/test";
 import type { User } from "@/types/user";
 
 /*
@@ -98,4 +98,25 @@ export type PublicProfileView = { username: string; avatarUrl: string | null };
 
 export function toPublicProfileView(user: User & { profilePicture?: string | null }): PublicProfileView {
     return { username: user.username, avatarUrl: user.profilePicture ?? null };
+}
+
+/** FE-COM-02, home page: a featured test's title, subject and type, linking to its detail page. */
+export type FeaturedTestView = { href: string; title: string; subjectName: string | null; type: TestType };
+
+export function toFeaturedTestView(test: FeaturedTest): FeaturedTestView {
+    // The projection has no `uri`; the `self` link is absolute and may be templated (`{?projection}`).
+    const self = test.link("self")?.href.replace(/\{[^}]*}$/, "") ?? "";
+    return {
+        href: new URL(self, "http://localhost").pathname,
+        title: test.title,
+        subjectName: test.subject?.name ?? null,
+        type: test.testType,
+    };
+}
+
+/** FE-COM-02, home page: position, username and score of a top-5 entry. */
+export type LeaderboardSummaryView = { position: number; username: string; score: number };
+
+export function toLeaderboardSummaryView(entry: LeaderboardSummary): LeaderboardSummaryView {
+    return { position: entry.rank, username: entry.username ?? "Anonymous student", score: entry.score };
 }
