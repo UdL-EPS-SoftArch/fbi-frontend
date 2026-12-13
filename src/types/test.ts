@@ -23,6 +23,8 @@ export interface TestEntity {
     /** Read-only ISO-8601 instants. */
     publishedAt?: string;
     validatedAt?: string | null;
+    /** Read-only username of the administrator who reviewed the draft. */
+    validatedBy?: string | null;
     createdAt?: string;
     updatedAt?: string;
 }

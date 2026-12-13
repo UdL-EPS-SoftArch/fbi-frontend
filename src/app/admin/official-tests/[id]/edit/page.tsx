@@ -50,7 +50,10 @@ async function loadEditor(id: string, username: string) {
         questions: editorQuestions,
         attemptCount,
         subjectId: resourceId(subject),
-        canPreview: test.status === "DRAFT" || author?.username === username,
+        isDraft: test.status === "DRAFT",
+        validatedBy: test.validatedBy,
+        validatedAt: test.validatedAt,
+        canPreviewPublishedTest: author?.username === username,
     };
 }
 
@@ -60,14 +63,14 @@ export default async function EditOfficialTestPage({ params }: { params: Promise
     if (!/^\d+$/.test(id)) notFound();
     const result = await loadOnServer(`/admin/official-tests/${id}/edit`, () => loadEditor(id, admin.username));
     if (!result.ok) return result.fallback;
-    const { subjectId, canPreview, ...editor } = result.data;
+    const { subjectId, canPreviewPublishedTest, ...editor } = result.data;
     return (
         <div className="grid gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <Link href={`/admin/official-tests?subject=${subjectId}`} className="underline">
                     Back to official tests
                 </Link>
-                {canPreview && (
+                {canPreviewPublishedTest && (
                     <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
                 )}
             </div>

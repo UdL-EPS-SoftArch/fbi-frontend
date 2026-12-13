@@ -1,13 +1,16 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState, useTransition } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { TestService } from "@/api/testApi";
 import { ConfirmDialog } from "@/components/common/confirmDialog";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +31,9 @@ type Props = {
     subjectChoices: SubjectChoice[];
     questions: EditorQuestion[];
     attemptCount: number;
+    isDraft: boolean;
+    validatedBy?: string | null;
+    validatedAt?: string | null;
 };
 
 type FormValues = {
@@ -43,7 +49,17 @@ function submittedAttemptsWarning(count: number) {
     return `${count} submitted attempts: their scores won't change. For changes to answers or scoring, withdraw this test and publish a new one`;
 }
 
-export function OfficialTestEditor({ id, details, subjectChoices, questions: initialQuestions, attemptCount }: Props) {
+const validationDate = new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+});
+
+export function OfficialTestEditor({
+    id, details, subjectChoices, questions: initialQuestions, attemptCount, isDraft, validatedBy, validatedAt,
+}: Props) {
+    const router = useRouter();
+    const [refreshing, startRefresh] = useTransition();
+    const [marking, setMarking] = useState(false);
+    const [validationError, setValidationError] = useState<ApiError | null>(null);
     const formId = useId();
     const [questions, setQuestions] = useState(initialQuestions);
     const defaultValues: FormValues = {
@@ -107,6 +123,8 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
         } catch (failure) {
             if (completed) setStatus("Some changes were saved.");
             throw failure;
+        } finally {
+            if (completed) refreshValidation();
         }
         reset(saved.current);
         setStatus("Changes saved.");
@@ -161,7 +179,29 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
         });
     }
 
+    function refreshValidation() {
+        if (isDraft || validatedAt) startRefresh(() => router.refresh());
+    }
+
+    async function markAsValidated() {
+        if (running.current || refreshing || conflict || pending) return;
+        running.current = true;
+        setMarking(true);
+        setValidationError(null);
+        try {
+            await new TestService(clientAuthProvider()).validateOfficialDraft(id);
+            refreshValidation();
+        } catch (failure) {
+            const apiError = toApiError(failure);
+            if (!redirectForError(apiError)) setValidationError(apiError);
+        } finally {
+            running.current = false;
+            setMarking(false);
+        }
+    }
+
     function changeQuestions(change: QuestionChange) {
+        refreshValidation();
         if (change.kind === "delete") {
             const key = questionKey(change.id);
             delete saved.current.questions[key];
@@ -179,13 +219,36 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
         }
     }
 
+    const preview = isDraft && (
+        <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
+    );
+    const blocked = busy || marking || conflict;
+
     return (
         <div className="grid gap-5">
             <header className="grid min-w-0 gap-2">
                 <h1 id={`${formId}-heading`}>Edit official test</h1>
                 <p className="break-words">{savedTitle}</p>
+                {validatedBy && validatedAt && (
+                    <Badge className="max-w-full whitespace-normal text-left [overflow-wrap:anywhere]" role="status">
+                        <span>Validated by {validatedBy} on <time dateTime={validatedAt}>{validationDate.format(new Date(validatedAt))}</time> UTC</span>
+                    </Badge>
+                )}
             </header>
-            <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
+            <EditorTabs answerKey={<AnswerKey questions={questions}/>} validation={isDraft && (
+                <div className="grid min-w-0 gap-4">
+                    <div className="flex flex-wrap gap-2">
+                        {preview}
+                        <Button type="button" disabled={blocked || refreshing || pending !== null}
+                                onClick={() => void markAsValidated()}>
+                            {marking ? "Marking as validated…" : "Mark as validated"}
+                        </Button>
+                    </div>
+                    <FormError error={validationError}/>
+                    <AnswerKey questions={questions}/>
+                </div>
+            )}>
+                {preview && <div>{preview}</div>}
                 <FormProvider {...form}>
                     <form aria-labelledby={`${formId}-heading`} className="grid min-w-0 gap-5" noValidate
                           onSubmit={event => void handleSubmit(submit)(event)}>
@@ -194,10 +257,10 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
                                 {submittedAttemptsWarning(submittedCount)}
                             </p>
                         )}
-                        <fieldset className="grid min-w-0 gap-5" disabled={busy || conflict}>
+                        <fieldset className="grid min-w-0 gap-5" disabled={blocked}>
                             <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
                                                        subjectLocked={submittedCount > 0}/>
-                            <QuestionList testId={id} questions={questions} disabled={busy || conflict || pending !== null}
+                            <QuestionList testId={id} questions={questions} disabled={blocked || pending !== null}
                                           onChange={changeQuestions} renderGrading={question => {
                                 const key = questionKey(question.id);
                                 const scoreId = `${formId}-score-${question.id}`;
@@ -226,7 +289,7 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
                                                 <Controller control={control} name={`questions.${key}.answerId`}
                                                             render={({ field }) => (
                                                     <RadioGroup aria-labelledby={answerLabel} value={field.value} onValueChange={field.onChange}
-                                                                disabled={busy || conflict}>
+                                                                disabled={blocked}>
                                                         {question.options.map(option => {
                                                             const optionId = `${answerLabel}-${option.id}`;
                                                             return (
@@ -244,7 +307,7 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
                                 );
                             }}/>
                         </fieldset>
-                        <Button type="submit" className="justify-self-start" aria-disabled={busy || conflict}>
+                        <Button type="submit" className="justify-self-start" aria-disabled={blocked}>
                             {busy ? "Saving…" : "Save changes"}
                         </Button>
                         <FormError error={error} shownFields={DETAIL_FIELDS}/>
