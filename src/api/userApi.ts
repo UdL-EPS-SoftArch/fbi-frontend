@@ -1,5 +1,6 @@
 import { getHal, mergeHal, mergeHalArray, postHal } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
+import type { PublicProfile } from "@/types/publicProfile";
 import { User } from "@/types/user";
 
 export class UsersService {
@@ -15,6 +16,13 @@ export class UsersService {
     async getUserById(id: string): Promise<User> {
         const resource = await getHal(`/users/${id}`, this.authProvider);
         return mergeHal<User>(resource);
+    }
+
+    /** Public: a student's public profile (FE-COM-08); 404 for anyone else. */
+    async getPublicProfile(username: string): Promise<PublicProfile> {
+        const query = new URLSearchParams({ username });
+        const resource = await getHal(`/users/search/publicProfile?${query}`, this.authProvider);
+        return resource.original() as unknown as PublicProfile;
     }
 
     async getCurrentUser(): Promise<User|null> {

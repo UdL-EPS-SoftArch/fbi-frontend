@@ -1,7 +1,7 @@
 import type { Leaderboard, LeaderboardSummary } from "@/types/leaderboard";
+import type { PublicProfile } from "@/types/publicProfile";
 import type { Subject } from "@/types/subject";
 import type { CatalogTest, FeaturedTest, Test, TestDetail, TestDifficulty, TestType } from "@/types/test";
-import type { User } from "@/types/user";
 
 /*
  * View models of the public pages. Each one holds only the fields its story lists
@@ -93,14 +93,42 @@ export function toLeaderboardRowView(entry: Leaderboard, username: string): Lead
 }
 
 /**
- * FE-COM-08, public profile: username and avatar (badges, positions and published tests are
- * added by that story). Email and full name are never part of it, even when the backend sends them
- * to the owner or an administrator.
+ * FE-COM-08, public profile: username, avatar, visible badges, current positions and public custom
+ * tests. Full name and email are never part of it, even when the student opted in (FE-EST-42), and
+ * neither are attempts or results.
  */
-export type PublicProfileView = { username: string; avatarUrl: string | null };
+export type PublicProfileView =
+    | { username: string; isPrivate: true }
+    | {
+        username: string;
+        isPrivate: false;
+        avatarUrl: string | null;
+        badges: { name: string; iconUrl: string | null }[];
+        positions: { label: string; rank: number }[];
+        customTests: { title: string; href: string }[];
+    };
 
-export function toPublicProfileView(user: User & { profilePicture?: string | null }): PublicProfileView {
-    return { username: user.username, avatarUrl: user.profilePicture ?? null };
+/** Only web addresses are rendered as images. */
+function imageUrl(url: string | null | undefined): string | null {
+    return url && /^(https?:\/\/|\/)/.test(url) ? url : null;
+}
+
+export function toPublicProfileView(profile: PublicProfile): PublicProfileView {
+    if (!profile.profilePublic) return { username: profile.username, isPrivate: true };
+    return {
+        username: profile.username,
+        isPrivate: false,
+        avatarUrl: imageUrl(profile.profilePicture),
+        badges: (profile.badges ?? []).map(badge => ({ name: badge.name, iconUrl: imageUrl(badge.iconUrl) })),
+        positions: (profile.leaderboardPositions ?? []).map(position => ({
+            label: position.leaderboardType === "GLOBAL" ? "Global" : position.subjectName ?? "Subject",
+            rank: position.rank,
+        })),
+        customTests: (profile.customTests ?? []).map(test => ({
+            title: test.title,
+            href: new URL(test.uri, "http://localhost").pathname,
+        })),
+    };
 }
 
 /** FE-COM-02, home page: a featured test's title, subject and type, linking to its detail page. */
