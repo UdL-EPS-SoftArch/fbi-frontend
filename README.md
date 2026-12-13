@@ -12,7 +12,7 @@ Template for a Next.js (App Router) client consuming the [`spring-template`](htt
 **For** students learning full-stack web engineering with Next.js and Spring Data REST
 **who** want to practice modern React Server/Client Components and hypermedia-driven API consumption
 **the project** is a frontend template project
-**that** provides user registration, Basic authentication, and secured record management integrated with a HAL+JSON backend
+**that** provides user registration, Basic authentication, and typed domain services integrated with a HAL+JSON backend
 **Unlike** other templates, this one is designed for iterative feature building with E2E BDD (Cucumber + Playwright) tests driving the development
 
 ## Getting Started

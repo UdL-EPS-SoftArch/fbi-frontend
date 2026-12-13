@@ -6,8 +6,25 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-vt323), ui-monospace, monospace;
+  --font-mono: var(--font-vt323), ui-monospace, monospace;
+  --font-pixel: var(--font-press-start), ui-monospace, monospace;
+  --font-terminal: var(--font-vt323), ui-monospace, monospace;
+  /* VT323 is small for its size: body text never goes below 18px. */
+  --text-xs: 1.125rem;
+  --text-sm: 1.25rem;
+  --text-base: 1.375rem;
+  --text-lg: 1.5rem;
+  /* Design tokens without a shadcn equivalent (docs/Design-System-FBI.md 2.1). */
+  --color-surface-1: #120d30;
+  --color-edge: #2a1f6b;
+  --color-edge-dim: #3a2f86;
+  --color-ink-dark: #1a1245;
+  --color-text-2: #c9c3f0;
+  --color-cyan-arcade: #2de2e6;
+  --color-yellow-arcade: #ffd23f;
+  --color-green-arcade: #5fe07a;
+  --color-danger-text: #ff9db0;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -37,79 +54,40 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
 }
 
+/*
+ * "Retro Arcade" theme (docs/Design-System-FBI.md). There is a single dark palette, so it lives in
+ * :root; <html> also has the `dark` class so that the shadcn `dark:` variants apply.
+ *
+ * shadcn names: `primary` is the design's accent (pink). shadcn's `accent` is the hover surface.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --radius: 0px;
+  --background: #0b0820;
+  --foreground: #f4f1ff;
+  --card: #16113a;
+  --card-foreground: #f4f1ff;
+  --popover: #16113a;
+  --popover-foreground: #f4f1ff;
+  --primary: #ff3d8b;
+  /* Dark, not white: white on this pink fails WCAG AA (design document 9, point 1). */
+  --primary-foreground: #1a1245;
+  --secondary: #2a1f6b;
+  --secondary-foreground: #f4f1ff;
+  --muted: #120d30;
+  --muted-foreground: #9d95d6;
+  --accent: #2a1f6b;
+  --accent-foreground: #f4f1ff;
+  --destructive: #c4184c;
+  --border: #3a2f86;
+  --input: #3a2f86;
+  --ring: #ffd23f;
 }
 
 @layer base {
@@ -117,6 +95,169 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-terminal;
+    font-size: 1.375rem;
+    line-height: 1.25;
+  }
+}
+
+@layer components {
+  /* Pixel frames: four offset shadows leave the corners empty. They need 4px of free space. */
+  .px-box {
+    box-shadow: 0 -4px 0 #f4f1ff, 0 4px 0 #f4f1ff, -4px 0 0 #f4f1ff, 4px 0 0 #f4f1ff;
+    margin: 4px;
+  }
+  .px-dim {
+    box-shadow: 0 -4px 0 #3a2f86, 0 4px 0 #3a2f86, -4px 0 0 #3a2f86, 4px 0 0 #3a2f86;
+    margin: 4px;
+  }
+  /* Raised button: bevel plus bright frame, pressed in on :active. */
+  .px-btn {
+    margin: 4px;
+    box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.38), inset 4px 4px 0 rgba(255, 255, 255, 0.42),
+      0 -4px 0 #f4f1ff, 0 4px 0 #f4f1ff, -4px 0 0 #f4f1ff, 4px 0 0 #f4f1ff;
+    transition: transform 80ms steps(2), filter 80ms steps(2);
+  }
+  .px-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.12);
+  }
+  .px-btn:active {
+    transform: translateY(2px);
+    box-shadow: inset 4px 4px 0 rgba(0, 0, 0, 0.38), inset -4px -4px 0 rgba(255, 255, 255, 0.42),
+      0 -4px 0 #f4f1ff, 0 4px 0 #f4f1ff, -4px 0 0 #f4f1ff, 4px 0 0 #f4f1ff;
+  }
+}
+
+/* The rules below are unlayered on purpose: they win over the utilities shadcn components ship with. */
+
+/* No rounded corners. Radio buttons stay round, or they could not be told apart from checkboxes. */
+*:not([role="radio"], [role="radio"] *) {
+  border-radius: 0 !important;
+}
+
+h1 {
+  font-family: var(--font-pixel);
+  font-size: clamp(1.25rem, 4.2vw, 3.5rem);
+  line-height: 1.5;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 12px rgba(45, 226, 230, 0.55), 4px 4px 0 #2a1f6b;
+}
+
+/* `font-terminal` opts a heading out, for long sentences such as the questions of a test. */
+h2:not(.font-terminal),
+[data-slot="card-title"] {
+  font-family: var(--font-pixel);
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 4px dashed #ffd23f !important;
+  outline-offset: 6px;
+}
+
+[data-slot="card"],
+[data-slot="dialog-content"] {
+  border-color: transparent;
+  box-shadow: 0 -4px 0 #f4f1ff, 0 4px 0 #f4f1ff, -4px 0 0 #f4f1ff, 4px 0 0 #f4f1ff;
+}
+
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="select-trigger"] {
+  background-color: #16113a;
+  border-color: transparent;
+  /* Bright frame: the dim one is under the 3:1 that WCAG asks of a control's outline. */
+  box-shadow: 0 -4px 0 #f4f1ff, 0 4px 0 #f4f1ff, -4px 0 0 #f4f1ff, 4px 0 0 #f4f1ff;
+  margin: 4px;
+  width: calc(100% - 8px);
+  font-size: 1.5rem;
+  caret-color: #ffd23f;
+}
+
+[data-slot="input"],
+[data-slot="select-trigger"] {
+  height: 3.5rem;
+}
+
+[data-slot="select-trigger"] {
+  font-family: var(--font-pixel);
+  font-size: 0.6875rem;
+}
+
+[data-slot="checkbox"],
+[data-slot="radio-group-item"] {
+  border: 2px solid #9d95d6;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+[data-slot="dialog-content"] > [data-slot="dialog-close"] {
+  display: grid;
+  place-items: center;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+[data-slot="tabs-list"] {
+  height: auto;
+}
+
+[data-slot="dropdown-menu-content"],
+[data-slot="select-content"],
+[data-slot="tooltip-content"] {
+  box-shadow: 0 -4px 0 #3a2f86, 0 4px 0 #3a2f86, -4px 0 0 #3a2f86, 4px 0 0 #3a2f86;
+}
+
+[data-slot="badge"],
+[data-slot="table-head"],
+[data-slot="tabs-trigger"] {
+  font-family: var(--font-pixel);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+[data-slot="badge"] {
+  padding: 8px 10px;
+}
+
+[data-slot="table-head"] {
+  color: #9d95d6;
+}
+
+[data-slot="table-body"] [data-slot="table-row"] {
+  border-top: 4px dotted #2a1f6b;
+}
+
+[data-slot="tabs-trigger"] {
+  min-height: 2.75rem;
+}
+
+/* CRT scanlines: decorative, and never in the way of a click. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0, 0, 0, 0.22) 3px 4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
