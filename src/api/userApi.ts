@@ -1,7 +1,22 @@
 import { getHal, mergeHal, mergeHalArray, postHal } from "./halClient";
-import type { AuthProvider } from "@/lib/authProvider";
+import { anonymousAuthProvider, type AuthProvider } from "@/lib/authProvider";
 import type { PublicProfile } from "@/types/publicProfile";
 import { User } from "@/types/user";
+
+export type Registration = {
+    username: string;
+    email: string;
+    password: string;
+    acceptTerms: boolean;
+};
+
+export async function registerUser(registration: Registration): Promise<void> {
+    await postHal('/users', registration, anonymousAuthProvider);
+}
+
+export async function verifyEmail(token: string): Promise<void> {
+    await postHal('/email-verifications', { token }, anonymousAuthProvider);
+}
 
 export class UsersService {
     constructor(private authProvider: AuthProvider) {
@@ -30,11 +45,6 @@ export class UsersService {
             return null;
         }
         const resource = await getHal('/identity', this.authProvider);
-        return mergeHal<User>(resource);
-    }
-
-    async createUser(user: User): Promise<User> {
-        const resource = await postHal('/users', user, this.authProvider);
         return mergeHal<User>(resource);
     }
 }

@@ -2,26 +2,18 @@
 
 import React, { useState } from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { toApiError, type ApiError } from "@/api/apiError";
-import {UsersService} from "@/api/userApi";
+import { registerUser, type Registration } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
-import {clientAuthProvider} from "@/lib/authProvider";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
-import { User } from "@/types/user";
 
-type FormValues = {
-    username: string;
-    email: string;
-    password: string;
-};
-
-const FIELDS = ["username", "email", "password"] as const;
+const FIELDS = ["username", "email", "password", "acceptTerms"] as const;
 
 export default function RegistrationPage() {
     const {
@@ -29,17 +21,17 @@ export default function RegistrationPage() {
         handleSubmit,
         setError,
         formState: { errors, isSubmitting },
-    } = useForm<FormValues>();
+    } = useForm<Registration>({ defaultValues: { acceptTerms: false } });
     const [apiError, setApiError] = useState<ApiError | null>(null);
     const secondsLeft = useRetryCountdown(apiError);
 
-    const router = useRouter();
+    const [registered, setRegistered] = useState(false);
 
-    const onSubmit: SubmitHandler<FormValues> = async (data) => {
+    const onSubmit: SubmitHandler<Registration> = async (data) => {
         setApiError(null);
         try {
-            await new UsersService(clientAuthProvider()).createUser(data as User);
-            router.push("/login");
+            await registerUser(data);
+            setRegistered(true);
         } catch (err) {
             const failure = toApiError(err);
             setApiError(failure);
@@ -56,7 +48,12 @@ export default function RegistrationPage() {
                             <CardTitle>Register</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
+                            {registered ? (
+                                <div className="space-y-4">
+                                    <p role="status">Check your inbox and open the verification link before logging in.</p>
+                                    <Link href="/login" className="underline">Go to login</Link>
+                                </div>
+                            ) : <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
                                 <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
                                 <div>
                                     <Label htmlFor="username">Name</Label>
@@ -94,7 +91,7 @@ export default function RegistrationPage() {
                                         type="password"
                                         {...register("password", {
                                             required: "Password is required",
-                                            minLength: { value: 6, message: "Minimum 8 characters" },
+                                            minLength: { value: 8, message: "Minimum 8 characters" },
                                             maxLength: { value: 256, message: "Maximum 256 characters" }
                                         })}
                                     />
@@ -103,10 +100,28 @@ export default function RegistrationPage() {
                                     )}
                                 </div>
 
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            id="acceptTerms"
+                                            type="checkbox"
+                                            {...register("acceptTerms", {
+                                                required: "Accept the Terms of Use and Privacy Policy to register",
+                                            })}
+                                        />
+                                        <Label htmlFor="acceptTerms">I accept the Terms of Use and Privacy Policy</Label>
+                                    </div>
+                                    {errors.acceptTerms && (
+                                        <p className="text-sm text-danger-text mt-1" role="alert">
+                                            {errors.acceptTerms.message}
+                                        </p>
+                                    )}
+                                </div>
+
                                 <Button type="submit" className="mt-2" disabled={isSubmitting || secondsLeft > 0}>
                                     {isSubmitting ? "Registering..." : "Register"}
                                 </Button>
-                            </form>
+                            </form>}
                         </CardContent>
                     </Card>
                 </div>

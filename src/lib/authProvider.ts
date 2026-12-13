@@ -3,6 +3,12 @@ export type AuthProvider = {
     getAuth(): Promise<string | null>;
 };
 
+export const anonymousAuthProvider: AuthProvider = {
+    async getAuth() {
+        return null;
+    },
+};
+
 export const serverAuthProvider: AuthProvider = {
     async getAuth() {
         const { cookies } = await import("next/headers");
