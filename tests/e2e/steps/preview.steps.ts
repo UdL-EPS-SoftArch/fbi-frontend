@@ -17,7 +17,7 @@ async function attemptCounts(request: APIRequestContext, official: boolean, test
 
 declare module '@cucumber/cucumber' {
   interface World {
-    previewDraft: { test: string; official: boolean; editor: string; counts: Awaited<ReturnType<typeof attemptCounts>> };
+    previewDraft: { test: string; subject: string; official: boolean; editor: string; counts: Awaited<ReturnType<typeof attemptCounts>> };
   }
 }
 
@@ -46,7 +46,7 @@ Given(/^I open the (custom|official) editor for an? (gradable|incomplete) previe
   }
   const id = test.uri.split('/').at(-1);
   const editor = `${APP}${official ? '/admin/official-tests' : '/my-tests'}/${id}/edit`;
-  this.previewDraft = { test: test.uri, official, editor, counts: await attemptCounts(request, official, test.uri) };
+  this.previewDraft = { test: test.uri, subject: subject.uri, official, editor, counts: await attemptCounts(request, official, test.uri) };
   expect(this.previewDraft.counts.attempts).toBe(0);
   await this.page.goto(editor);
 });

@@ -88,7 +88,7 @@ When('another editor saves {string} before my save receives {int}', async functi
   });
 });
 
-const answerKey = (page: Page) => page.getByRole('tabpanel', { name: 'Answer key', exact: true });
+const answerKey = (page: Page) => page.getByRole('tabpanel', { name: /^(Answer key|Validate)$/ });
 
 Given(/^an? (custom|official) test has a saved answer key$/, { timeout: 30_000 }, async function (kind: string) {
   const request = this.page.request;
