@@ -2,7 +2,7 @@ import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
-import type { CatalogQuery, CatalogTest, CustomTestInput, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
+import type { CatalogQuery, CatalogTest, CustomTestInput, FeaturedTest, MyTest, Test, TestDetail, TestInput, TestStatus } from "@/types/test";
 import type { User } from "@/types/user";
 import { getHal, mergeHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
@@ -38,6 +38,10 @@ export class TestService extends HalService<Test> {
     deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
 
     // Backend searches
+    getMyTests(status?: TestStatus, params?: PageParams): Promise<PageResult<MyTest>> {
+        return this.search<MyTest>("myTests", { summary: "true", ...(status && { status }) }, params);
+    }
+
     getTestsByAuthor(author: User, params?: PageParams): Promise<PageResult<Test>> {
         return this.search("findByAuthor", { user: author.uri ?? "" }, params);
     }

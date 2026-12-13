@@ -57,9 +57,9 @@ export abstract class HalService<T extends Resource> {
     }
 
     /** Runs a Spring Data REST `/search/<method>` query. */
-    protected async search(method: string, args: Record<string, string>, params?: PageParams): Promise<PageResult<T>> {
+    protected async search<R extends Resource = T>(method: string, args: Record<string, string>, params?: PageParams): Promise<PageResult<R>> {
         const path = HalService.withQuery(`/${this.collection}/search/${method}`, HalService.query(params, args));
-        return HalService.toPage<T>(await getHal(path, this.authProvider), this.collection);
+        return HalService.toPage<R>(await getHal(path, this.authProvider), this.collection);
     }
 
     protected async getById(id: string): Promise<T> {

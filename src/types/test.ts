@@ -37,6 +37,13 @@ export type CustomTestInput = Pick<TestInput, "title" | "subject" | "description
 
 export type Test = TestEntity & Resource;
 
+/** A row of the authenticated author's HAL summary at `/tests/search/myTests?summary=true`. */
+export type MyTest = Pick<TestEntity, "title" | "status" | "isPublic"> & {
+    subjectName: string;
+    updatedAt: string | null;
+    submittedAttemptCount: number;
+} & Resource;
+
 /**
  * `?projection=testDetail` (US-COM-05): the public fields of a test. The backend never puts questions,
  * answer options or correct answers in it; `authorName` is only set for custom tests.
