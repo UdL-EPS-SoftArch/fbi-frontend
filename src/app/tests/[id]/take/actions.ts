@@ -93,6 +93,17 @@ async function isWithdrawn(attemptId: string): Promise<boolean> {
     return attempt.withdrawn === true;
 }
 
+/** Submits the attempt for grading (FE-EST-02). Submitting it again is accepted by the backend. */
+export async function submitAttempt(attemptId: string): Promise<ActionResult> {
+    try {
+        checkIds(attemptId);
+        await new TestAttemptService(serverAuthProvider).submit(attemptId);
+        return { ok: true };
+    } catch (error) {
+        return failure(error);
+    }
+}
+
 function idOf(uri: string | undefined): string {
     const id = uri?.split("/").pop() ?? "";
     if (!ID.test(id)) throw new ApiError({ status: 502 });

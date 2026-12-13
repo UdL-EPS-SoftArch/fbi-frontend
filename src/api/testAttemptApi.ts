@@ -24,6 +24,14 @@ export class TestAttemptService extends HalService<TestAttempt> {
         return this.update(attempt, { status });
     }
 
+    /**
+     * Submits the attempt so the server grades it. The body is only the status on purpose: the backend
+     * then treats a repeated submission of an already submitted attempt as done instead of a conflict.
+     */
+    submit(attemptId: string): Promise<TestAttempt> {
+        return this.setTestAttemptStatus(attemptId, "SUBMITTED");
+    }
+
     // Backend searches
     getTestAttemptsByUser(user: User, params?: PageParams): Promise<PageResult<TestAttempt>> {
         return this.search("findByUser", { user: user.uri ?? "" }, params);
