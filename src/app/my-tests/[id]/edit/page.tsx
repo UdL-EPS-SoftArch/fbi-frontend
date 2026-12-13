@@ -1,10 +1,13 @@
 import { notFound } from "next/navigation";
 import { readPages } from "@/api/halService";
+import { QuestionService } from "@/api/questionApi";
+import { questionRow } from "@/types/question";
 import { SubjectService } from "@/api/subjectApi";
 import { TestService } from "@/api/testApi";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
+import { CustomQuestionList } from "./QuestionList";
 import { CustomTestEditor } from "./customTestEditor";
 
 export default async function EditCustomTestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -35,7 +38,14 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
             choices.push({ uri: subjectUri, name: subject.name, archived: subject.active === false });
         }
 
+        const questionService = new QuestionService(serverAuthProvider);
+        const questions = [];
+        for await (const items of readPages(page => questionService.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
+            questions.push(...items.map(questionRow));
+        }
+
         return {
+            questions,
             details: { title: test.title, description: test.description ?? "", subject: subjectUri },
             subjectChoices: choices,
             submittedAttemptCount,
@@ -43,10 +53,12 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
     });
     if (!result.ok) return result.fallback;
 
+    const { questions, ...editor } = result.data;
     return (
         <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10 sm:px-6">
             <h1 id="custom-test-editor">Edit custom test</h1>
-            <CustomTestEditor key={id} id={id} {...result.data}/>
+            <CustomTestEditor key={id} id={id} {...editor}/>
+            <CustomQuestionList key={id} testId={id} initialQuestions={questions}/>
         </main>
     );
 }

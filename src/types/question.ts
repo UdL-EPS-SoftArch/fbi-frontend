@@ -22,3 +22,17 @@ export type QuestionInput = Pick<QuestionEntity, "questionText"> &
 };
 
 export type Question = QuestionEntity & Resource;
+
+export type QuestionRow = {
+    id: string;
+    text: string;
+    score: number;
+};
+
+export function questionRow(question: Question): QuestionRow {
+    return {
+        id: question.link("self").href.split("/").at(-1)!,
+        text: question.questionText,
+        score: question.score,
+    };
+}

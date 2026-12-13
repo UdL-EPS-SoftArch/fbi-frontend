@@ -16,6 +16,7 @@ import { clientAuthProvider } from "@/lib/authProvider";
 import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
 import { applyDetailErrors, DETAIL_FIELDS, OfficialTestDetailsFields } from "../../officialTestDetailsFields";
 import { detailsOf, detailsPayload, sameDetails, type SubjectChoice } from "../../testDetails";
+import { QuestionList, type QuestionChange } from "@/app/my-tests/[id]/edit/QuestionList";
 import { prepareOfficialTestEdits } from "./actions";
 import type { EditorQuestion, OfficialTestEdit, QuestionValues, TestDetails } from "./editTypes";
 
@@ -29,24 +30,27 @@ type Props = {
 
 type FormValues = {
     details: TestDetails;
-    questions: QuestionValues[];
+    questions: Record<string, QuestionValues>;
 };
 
 type PreparedEdits = { edits: OfficialTestEdit[]; etags: string[] };
+
+const questionKey = (id: string) => `q${id}`;
 
 function submittedAttemptsWarning(count: number) {
     return `${count} submitted attempts: their scores won't change. For changes to answers or scoring, withdraw this test and publish a new one`;
 }
 
-export function OfficialTestEditor({ id, details, subjectChoices, questions, attemptCount }: Props) {
+export function OfficialTestEditor({ id, details, subjectChoices, questions: initialQuestions, attemptCount }: Props) {
     const formId = useId();
+    const [questions, setQuestions] = useState(initialQuestions);
     const defaultValues: FormValues = {
         details,
-        questions: questions.map(({ score, answerId }) => ({ score, answerId })),
+        questions: Object.fromEntries(questions.map(({ id, score, answerId }) => [questionKey(id), { score, answerId }])),
     };
     const saved = useRef(defaultValues);
     const form = useForm({ defaultValues });
-    const { register, control, handleSubmit, reset, setError: setFieldError, formState: { errors } } = form;
+    const { register, control, handleSubmit, reset, setValue, unregister, setError: setFieldError, formState: { errors } } = form;
     const redirectForError = useApiErrorRedirect();
     const [savedTitle, setSavedTitle] = useState(details.title);
     const [submittedCount, setSubmittedCount] = useState(attemptCount);
@@ -83,10 +87,12 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions, att
                     saved.current.details = detailsOf(updated, edit.next.subject);
                     setSavedTitle(updated.title);
                 } else {
-                    const question = saved.current.questions[questions.findIndex(item => item.id === edit.questionId)];
+                    const question = saved.current.questions[questionKey(edit.questionId)];
                     if (edit.kind === "score") {
                         const updated = await questionService.updateQuestion(edit.questionId, { score: edit.next }, etag);
                         question.score = updated.score;
+                        setQuestions(current => current.map(item =>
+                            item.id === edit.questionId ? { ...item, score: updated.score } : item));
                     } else {
                         await answers.updateAnswerOption(edit.next, { isCorrect: true }, etag);
                         question.answerId = edit.next;
@@ -127,9 +133,10 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions, att
             if (!sameDetails(nextDetails, previousDetails)) {
                 edits.push({ kind: "details", previous: previousDetails, next: nextDetails });
             }
-            for (const [index, { score, answerId }] of values.questions.entries()) {
-                const previous = saved.current.questions[index];
-                const questionId = questions[index].id;
+            for (const { id: questionId } of questions) {
+                const key = questionKey(questionId);
+                const { score, answerId } = values.questions[key];
+                const previous = saved.current.questions[key];
                 if (score !== previous.score) edits.push({ kind: "score", questionId, previous: previous.score, next: score });
                 if (answerId !== previous.answerId) edits.push({ kind: "answer", questionId, previous: previous.answerId, next: answerId });
             }
@@ -150,6 +157,24 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions, att
         });
     }
 
+    function changeQuestions(change: QuestionChange) {
+        if (change.kind === "delete") {
+            const key = questionKey(change.id);
+            delete saved.current.questions[key];
+            unregister(`questions.${key}`);
+            setQuestions(current => current.filter(question => question.id !== change.id));
+        } else if (change.kind === "add") {
+            const values = { score: change.question.score, answerId: "" };
+            const key = questionKey(change.question.id);
+            saved.current.questions[key] = values;
+            setValue(`questions.${key}`, values);
+            setQuestions(current => [...current, { ...change.question, answerId: "", options: [] }]);
+        } else {
+            setQuestions(current => current.map(question =>
+                question.id === change.question.id ? { ...question, text: change.question.text } : question));
+        }
+    }
+
     return (
         <div className="grid gap-5">
             <header className="grid min-w-0 gap-2">
@@ -167,22 +192,21 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions, att
                     <fieldset className="grid min-w-0 gap-5" disabled={busy || conflict}>
                         <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
                                                    subjectLocked={submittedCount > 0}/>
-                        {questions.length === 0 && (
-                            <p className="border-2 border-edge bg-card p-4">This test has no questions yet.</p>
-                        )}
-                        {questions.map((question, index) => {
+                        <QuestionList testId={id} questions={questions} disabled={busy || conflict || pending !== null}
+                                      onChange={changeQuestions} renderGrading={question => {
+                            const key = questionKey(question.id);
                             const scoreId = `${formId}-score-${question.id}`;
                             const answerLabel = `${formId}-answer-${question.id}`;
-                            const scoreError = errors.questions?.[index]?.score;
+                            const scoreError = errors.questions?.[key]?.score;
                             return (
-                                <fieldset key={question.id} className="grid min-w-0 gap-4 border-2 border-edge bg-card p-4">
+                                <fieldset key={question.id} className="grid min-w-0 gap-4">
                                     <legend className="max-w-full break-words px-1 font-semibold">{question.text}</legend>
                                     <div className="grid max-w-36 gap-2">
                                         <Label htmlFor={scoreId}>Score</Label>
                                         <Input id={scoreId} type="number" min={0} max={2147483647} step={1}
                                                aria-invalid={Boolean(scoreError)}
                                                aria-describedby={scoreError ? `${scoreId}-error` : undefined}
-                                               {...register(`questions.${index}.score`, {
+                                               {...register(`questions.${key}.score`, {
                                                    valueAsNumber: true,
                                                    validate: value => (Number.isInteger(value) && value >= 0 && value <= 2147483647)
                                                        || "Enter a non-negative whole number up to 2,147,483,647.",
@@ -194,7 +218,7 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions, att
                                     {question.options.length > 0 && (
                                         <div className="grid gap-2">
                                             <p id={answerLabel} className="text-sm font-semibold">Correct answer</p>
-                                            <Controller control={control} name={`questions.${index}.answerId`}
+                                            <Controller control={control} name={`questions.${key}.answerId`}
                                                         render={({ field }) => (
                                                 <RadioGroup aria-labelledby={answerLabel} value={field.value} onValueChange={field.onChange}
                                                             disabled={busy || conflict}>
@@ -213,7 +237,7 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions, att
                                     )}
                                 </fieldset>
                             );
-                        })}
+                        }}/>
                     </fieldset>
                     <Button type="submit" className="justify-self-start" aria-disabled={busy || conflict}>
                         {busy ? "Saving…" : "Save changes"}
