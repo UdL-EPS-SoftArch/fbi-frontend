@@ -33,6 +33,8 @@ export type TestInput = Pick<TestEntity, "title" | "description" | "difficulty" 
     subject: string;
 };
 
+export type CustomTestInput = Pick<TestInput, "title" | "subject" | "description" | "difficulty" | "tags">;
+
 export type Test = TestEntity & Resource;
 
 /**

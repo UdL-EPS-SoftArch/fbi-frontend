@@ -1,49 +1,41 @@
-@custom-test-edit
-Feature: Edit my custom test
+Feature: Create a custom test
 
-  Scenario Outline: An author saves a test's details
-    Given I use a <screen> screen
+  @custom-test-create
+  Scenario: A student creates a private draft with just the required details
+    Given I use a desktop screen
     And I am logged in as a student
-    And my custom test is a draft
-    When I open the custom test's detail page
-    And I edit the custom test
-    Then the custom test editor fits on the screen without an attempts warning
-    When I change the custom test's title, description and subject
-    And I click the button "Save changes"
-    Then the custom test detail shows the updated title, description and subject
-    When I reload the page
-    Then the custom test detail shows the updated title, description and subject
+    And an active subject and an archived subject
+    When I visit "/my-tests/new"
+    Then the custom test creation form fits on the screen
+    When I enter a custom test title and select the active subject
+    And I click the button "Create draft"
+    Then the custom test is saved as a private draft by "demo"
+    And the custom test editor opens with its saved details
 
-    Examples:
-      | screen  |
-      | desktop |
-      | phone   |
+  @custom-test-create
+  Scenario: An administrator creates a draft with optional details on a phone
+    Given I use a phone screen
+    And I am logged in as an administrator
+    And an active subject and an archived subject
+    When I visit "/my-tests/new"
+    Then the custom test creation form fits on the screen
+    And the custom test subject selector only offers active subjects
+    When I enter a custom test title and select the active subject
+    And I enter a description, difficulty and tags for the custom test
+    And I click the button "Create draft"
+    Then the custom test is saved as a private draft by "admin"
+    And the custom test editor opens with its saved details
 
-  Scenario: Submitted attempts are counted and keep their scores
+  @custom-test-create
+  Scenario: A title and subject are required to create a custom test
     Given I am logged in as a student
-    And my published custom test has 2 submitted attempts and 1 in progress
-    When I open the custom test's detail page
-    And I edit the custom test
-    Then I should see "2 attempts exist; past scores won't change"
-    When I change the custom test's title, description and subject
-    And I click the button "Save changes"
-    Then the custom test detail shows the updated title, description and subject
-    And the submitted attempts keep their saved scores
-
-  Scenario: A student cannot edit someone else's test
-    Given I am logged in as a student
-    And someone else has published a custom test
-    When I open the custom test from its subject page
-    Then the custom test detail has no edit controls
-    When I open the custom test editor directly
-    Then I should see "Not authorized"
-
-  Scenario: The editor shows why a published test cannot be saved
-    Given I am logged in as a student
-    And my published custom test has 0 submitted attempts and 0 in progress
-    When I open the custom test editor directly
-    And I clear the custom test title
-    And I click the button "Save changes"
-    Then the publication checklist shows "The test needs a title" and links to the Title field
-    When I reload the page
-    Then the custom test editor shows the original title
+    And an active subject and an archived subject
+    When I visit "/my-tests/new"
+    And I enter a custom test title and select the active subject
+    And I leave the custom test title blank
+    And I click the button "Create draft"
+    Then the custom test form shows "Enter a title." for "Title"
+    When I enter a title and leave the custom test subject unselected
+    And I click the button "Create draft"
+    Then the custom test form shows "Choose a subject." for "Subject"
+    And no custom test creation request was sent

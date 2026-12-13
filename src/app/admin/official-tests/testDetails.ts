@@ -1,4 +1,5 @@
 import type { Test, TestDifficulty, TestInput } from "@/types/test";
+import { splitTags } from "@/lib/testMetadata";
 
 /** The details of an official test as the form holds them (US-ADM-08): text fields only. */
 export type OfficialTestDetails = {
@@ -15,19 +16,7 @@ export type OfficialTestDetails = {
 
 export type SubjectChoice = { uri: string; name: string; archived: boolean };
 
-export const MAX_TAGS = 5;
-export const MAX_TAG_LENGTH = 30;
 export const MAX_SOURCE_LENGTH = 200;
-
-export const DIFFICULTIES: { value: TestDifficulty; label: string }[] = [
-    { value: "EASY", label: "Easy" },
-    { value: "MEDIUM", label: "Medium" },
-    { value: "HARD", label: "Hard" },
-];
-
-export function splitTags(tags: string): string[] {
-    return tags.split(",").map(tag => tag.trim()).filter(Boolean);
-}
 
 export function detailsOf(test: Test, subject: string): OfficialTestDetails {
     return {

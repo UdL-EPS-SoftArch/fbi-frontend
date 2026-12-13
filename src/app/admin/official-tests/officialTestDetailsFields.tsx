@@ -6,12 +6,9 @@ import type { ApiError } from "@/api/apiError";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DIFFICULTIES, MAX_TAGS, validateTags } from "@/lib/testMetadata";
 import {
-    DIFFICULTIES,
     MAX_SOURCE_LENGTH,
-    MAX_TAG_LENGTH,
-    MAX_TAGS,
-    splitTags,
     type OfficialTestDetails,
     type SubjectChoice,
 } from "./testDetails";
@@ -105,16 +102,7 @@ export function OfficialTestDetailsFields({ idPrefix, subjectChoices, subjectLoc
                 <Label htmlFor={id("tags")}>Tags</Label>
                 <Input id={id("tags")} placeholder="joins, sql" aria-invalid={Boolean(fieldErrors.tags)}
                        aria-describedby={described("tags", `${id("tags")}-hint`)}
-                       {...register("details.tags", {
-                           validate: value => {
-                               const tags = splitTags(value);
-                               if (tags.length > MAX_TAGS) return `Use at most ${MAX_TAGS} tags.`;
-                               if (tags.some(tag => tag.length > MAX_TAG_LENGTH)) {
-                                   return `Each tag can have at most ${MAX_TAG_LENGTH} characters.`;
-                               }
-                               return true;
-                           },
-                       })}/>
+                       {...register("details.tags", { validate: validateTags })}/>
                 <p id={`${id("tags")}-hint`} className="text-sm text-text-2">
                     Separate tags with commas, up to {MAX_TAGS}.
                 </p>

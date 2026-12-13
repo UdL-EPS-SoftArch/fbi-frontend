@@ -2,7 +2,7 @@ import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
-import type { CatalogTest, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
+import type { CatalogTest, CustomTestInput, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
 import { getHal, mergeHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
@@ -28,6 +28,9 @@ export class TestService extends HalService<Test> {
         return mergeHalArray<FeaturedTest>(resource.embeddedArray("tests") || []);
     }
     createTest(test: TestInput): Promise<Test> { return this.create(test); }
+    createCustomTest({ title, subject, description, difficulty, tags }: CustomTestInput): Promise<Test> {
+        return this.create({ title, subject, description, difficulty, tags, testType: "CUSTOM", status: "DRAFT", isPublic: false });
+    }
     updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {
         return this.update(test, changes, etag);
     }
