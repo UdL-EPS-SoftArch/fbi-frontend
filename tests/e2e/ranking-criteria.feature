@@ -14,14 +14,17 @@ Feature: Ranking criteria page
       | Previews                                               |
       | Validation runs                                        |
       | Attempts by administrators                             |
+      | Retakes of an official test                            |
     And the subject example should add 75, 90 and 80 to a total of 245
     And the section "How scores add up" should say:
+      | only your first submitted attempt counts           |
+      | a retake never changes your leaderboard score      |
       | The global total is the sum of your subject totals |
       | without normalising                                |
     And the tie-breakers should be, in order:
-      | Fewer attempts to reach your best scores    |
-      | Less cumulative time spent on those attempts |
-      | the same position is shared                 |
+      | Fewer counted attempts                             |
+      | Less cumulative time spent on those first attempts |
+      | the same position is shared                        |
     And I should see the last updated date
 
   Scenario: The ranking criteria page fits on a phone

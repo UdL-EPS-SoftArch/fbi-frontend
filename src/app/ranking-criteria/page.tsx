@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export const metadata: Metadata = { title: "Ranking criteria" };
 
-/** Change it whenever these rules change (Context §2.4.2). */
+/** Change it whenever these rules change. */
 const LAST_UPDATED = "2026-12-13";
 
 const SUBJECT_EXAMPLE = [
@@ -22,7 +22,10 @@ function Section({ id, title, children }: { id: string; title: string; children:
     );
 }
 
-/** FE-COM-10: the leaderboard rules of Context §2.4.2 in plain language. The server does the calculation. */
+/**
+ * FE-COM-10: the leaderboard rules in plain language. The server does the calculation. Only the first
+ * submitted attempt of each official test counts (US-EST-49; decided in UdL-EPS-SoftArch/fbi-API#211).
+ */
 export default function RankingCriteriaPage() {
     const subjectTotal = SUBJECT_EXAMPLE.reduce((total, row) => total + row.score, 0);
     const lastUpdated = new Date(`${LAST_UPDATED}T00:00:00Z`).toLocaleDateString("en-GB", {
@@ -51,21 +54,22 @@ export default function RankingCriteriaPage() {
                     <li>Validation runs made while reviewing a test.</li>
                     <li>Attempts by administrators.</li>
                     <li>Attempts that were never submitted.</li>
+                    <li>Retakes of an official test you have already submitted: they are practice.</li>
                 </ul>
             </Section>
 
             <Section id="how-scores-add-up" title="How scores add up">
                 <p>
-                    For each official test, your personal best counts: the highest score of your submitted
-                    attempts. Taking a test again only helps if you get a strictly higher score.
+                    For each official test, only your first submitted attempt counts. You can take a test again
+                    to practise, but a retake never changes your leaderboard score.
                 </p>
-                <p>Your subject total is the sum of your best scores in that subject&apos;s official tests. For example:</p>
+                <p>Your subject total is the sum of your first-attempt scores in that subject&apos;s official tests. For example:</p>
                 <div className="px-dim max-w-md bg-surface-1 p-2">
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead scope="col">Official test</TableHead>
-                                <TableHead scope="col" className="text-right">Best score</TableHead>
+                                <TableHead scope="col" className="text-right">First-attempt score</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -95,8 +99,8 @@ export default function RankingCriteriaPage() {
             <Section id="tie-breakers" title="Tie-breakers">
                 <p>A higher total ranks first. When two students have the same total, these decide, in order:</p>
                 <ol className="list-decimal space-y-2 pl-6">
-                    <li>Fewer attempts to reach your best scores ranks first.</li>
-                    <li>Less cumulative time spent on those attempts ranks first.</li>
+                    <li>Fewer counted attempts ranks first: one for each official test you have taken.</li>
+                    <li>Less cumulative time spent on those first attempts ranks first.</li>
                     <li>If everything is still equal, the same position is shared.</li>
                 </ol>
             </Section>
