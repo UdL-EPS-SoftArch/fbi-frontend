@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { useAuth } from "@/app/components/authentication";
@@ -106,6 +107,10 @@ export default function LoginPage() {
                                         <p className="text-sm text-danger-text mt-1">{errors.password.message}</p>
                                     )}
                                 </div>
+
+                                <Link href="/forgot-password" className="justify-self-start text-cyan-arcade underline">
+                                    Forgot your password?
+                                </Link>
 
                                 <Button type="submit" className="mt-2" disabled={isSubmitting || secondsLeft > 0}>
                                     {isSubmitting ? "logging in..." : "login"}
