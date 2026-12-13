@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { readPages } from "@/api/halService";
+import { SubjectService } from "@/api/subjectApi";
 import { TestService } from "@/api/testApi";
 import { EmptyState } from "@/components/common/emptyState";
 import { Pagination } from "@/components/common/pagination";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
+import {
+    type CatalogFilters, type CatalogSearchParams, catalogHref, hasCatalogFilters, parseCatalogFilters,
+} from "@/lib/catalogFilters";
 import { loadOnServer } from "@/lib/loadOnServer";
 import { toCatalogTestView, type CatalogTestView } from "@/lib/mappers/public";
 import { cn } from "@/lib/utils";
 import type { TestType } from "@/types/test";
+import { CatalogFilterBar } from "./catalogFilterBar";
 
 export const metadata: Metadata = { title: "Test catalog" };
 
 /** Tests per page: rows of three on wide screens. */
 const PAGE_SIZE = 12;
 
-type Props = { searchParams: Promise<{ page?: string | string[] }> };
+type Props = { searchParams: Promise<CatalogSearchParams> };
 
 const TYPE_BADGE: Record<TestType, { label: string; className: string }> = {
     OFFICIAL: { label: "Official", className: "bg-yellow-arcade text-ink-dark" },
@@ -28,36 +35,74 @@ function pageNumber(value: string | string[] | undefined): number {
     return page >= 1 ? page : 1;
 }
 
-async function loadCatalog(page: number): Promise<{ tests: CatalogTestView[]; totalPages: number }> {
-    // The backend's catalog query only returns published public tests: nothing is filtered here.
-    const result = await new TestService(serverAuthProvider).getCatalog({ page: page - 1, size: PAGE_SIZE });
-    return { tests: result.items.map(toCatalogTestView), totalPages: result.page.totalPages };
+type CatalogData = { tests: CatalogTestView[]; totalPages: number; subjects: { id: string; name: string }[] };
+
+/** Active subjects, by name, for the subject filter. */
+async function loadSubjectChoices() {
+    const service = new SubjectService(serverAuthProvider);
+    const choices: { id: string; name: string }[] = [];
+    for await (const items of readPages(page => service.getSubjects({ page, size: 100, sort: ["name,asc"] }))) {
+        for (const subject of items) {
+            if (subject.active !== false) {
+                choices.push({ id: subject.link("self").href.split("/").at(-1)!, name: subject.name });
+            }
+        }
+    }
+    return choices;
+}
+
+async function loadCatalog(filters: CatalogFilters, page: number): Promise<CatalogData> {
+    // The backend's catalog queries only return published public tests and apply every filter.
+    const [result, subjects] = await Promise.all([
+        new TestService(serverAuthProvider).getCatalog({
+            text: filters.q || undefined,
+            subject: filters.subject ? `/subjects/${filters.subject}` : undefined,
+            type: filters.type || undefined,
+            difficulty: filters.difficulty || undefined,
+            tags: filters.tags,
+            popular: filters.sort === "popular",
+        }, { page: page - 1, size: PAGE_SIZE }),
+        loadSubjectChoices(),
+    ]);
+    return { tests: result.items.map(toCatalogTestView), totalPages: result.page.totalPages, subjects };
 }
 
 function questions(count: number): string {
     return `${count} question${count === 1 ? "" : "s"}`;
 }
 
-/** The public test catalog (FE-COM-03), open to visitors too. */
+/** The public test catalog (FE-COM-03) with search and filters (FE-COM-04), open to visitors too. */
 export default async function CatalogPage({ searchParams }: Props) {
-    const page = pageNumber((await searchParams).page);
-    const result = await loadOnServer(page === 1 ? "/tests" : `/tests?page=${page}`, () => loadCatalog(page));
+    const params = await searchParams;
+    const filters = parseCatalogFilters(params);
+    const filtered = hasCatalogFilters(filters);
+    const page = pageNumber(params.page);
+    const result = await loadOnServer(catalogHref(filters, page), () => loadCatalog(filters, page));
     if (!result.ok) return result.fallback;
-    const { tests, totalPages } = result.data;
+    const { tests, totalPages, subjects } = result.data;
 
     return (
         <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6">
             <header className="flex flex-col gap-3">
                 <h1>Test catalog</h1>
-                <p className="max-w-2xl text-text-2">Every published public test, newest first.</p>
+                <p className="max-w-2xl text-text-2">Every published public test. Search by title and combine filters.</p>
             </header>
 
-            {tests.length === 0 ? (
+            {/* Keyed by the URL, so the fields follow it when "Clear filters" or the browser's back button change it. */}
+            <CatalogFilterBar key={catalogHref(filters)} filters={filters} subjects={subjects}/>
+
+            {tests.length === 0 && filtered ? (
+                <EmptyState
+                    title="No tests match"
+                    description="Try another keyword or fewer filters."
+                    action={<Button asChild variant="outline"><Link href="/tests">Clear filters</Link></Button>}
+                />
+            ) : tests.length === 0 ? (
                 <EmptyState
                     title="No tests to show"
                     description={page > 1 ? "There are no tests on this page." : "Published tests will appear here."}
                     action={page > 1 && (
-                        <Link href="/tests" className="text-cyan-arcade underline underline-offset-4">
+                        <Link href={catalogHref(filters)} className="text-cyan-arcade underline underline-offset-4">
                             Go to the first page
                         </Link>
                     )}
@@ -102,7 +147,7 @@ export default async function CatalogPage({ searchParams }: Props) {
             )}
 
             {totalPages > 1 && page <= totalPages && (
-                <Pagination page={page} totalPages={totalPages} hrefForPage={next => `/tests?page=${next}`}/>
+                <Pagination page={page} totalPages={totalPages} hrefForPage={next => catalogHref(filters, next)}/>
             )}
         </main>
     );

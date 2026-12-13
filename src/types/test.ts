@@ -72,6 +72,17 @@ export interface CatalogTestEntity {
 
 export type CatalogTest = CatalogTestEntity & Resource;
 
+/** Filters of `/tests/search/catalog` (US-COM-04); `subject` is the subject's URI. */
+export interface CatalogQuery {
+    text?: string;
+    subject?: string;
+    type?: TestType;
+    difficulty?: TestDifficulty;
+    tags?: string[];
+    /** Most completed attempts first (`catalogByPopularity`) instead of newest first. */
+    popular?: boolean;
+}
+
 /**
  * `/featuredTests` (US-COM-02, US-ADM-36): the administrator's selection or, without one, the backend's
  * fallback list. Only these fields are sent; the detail page is reached through the `self` link.
