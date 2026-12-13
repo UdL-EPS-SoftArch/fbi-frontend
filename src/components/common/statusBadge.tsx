@@ -6,12 +6,14 @@ import type { TestStatus } from "@/types/test";
 /** Visibility of a test: `isPublic ? "PUBLIC" : "PRIVATE"`. */
 export type VisibilityStatus = "PUBLIC" | "PRIVATE";
 
-export type StatusBadgeValue = TestStatus | VisibilityStatus | ReportStatus;
+export type StatusBadgeValue = TestStatus | VisibilityStatus | ReportStatus | "PUBLISHED_PUBLIC" | "PUBLISHED_PRIVATE";
 
 // The text always says the status, so colour is never the only signal.
 const STATUS: Record<StatusBadgeValue, { label: string; className: string }> = {
     DRAFT: { label: "Draft", className: "bg-edge text-foreground" },
     PUBLISHED: { label: "Published", className: "bg-green-arcade text-ink-dark" },
+    PUBLISHED_PUBLIC: { label: "Published · Public", className: "bg-green-arcade text-ink-dark" },
+    PUBLISHED_PRIVATE: { label: "Published · Private", className: "bg-cyan-arcade text-background" },
     WITHDRAWN: { label: "Withdrawn", className: "bg-destructive text-white" },
     PUBLIC: { label: "Public", className: "bg-cyan-arcade text-background" },
     PRIVATE: { label: "Private", className: "bg-edge-dim text-foreground" },
