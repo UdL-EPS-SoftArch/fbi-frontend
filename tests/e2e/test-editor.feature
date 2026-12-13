@@ -52,3 +52,53 @@ Feature: Manage test questions
       | status |
       | 409    |
       | 412    |
+
+  @answer-key
+  Scenario: A custom test author reviews a key with a missing answer on a phone
+    Given I use a phone screen
+    And I am logged in as a student
+    And a custom test has a saved answer key
+    When I open the answer key test editor
+    And I select the editor tab "Answer key"
+    Then the answer key shows "First question" with "Correct choice" and 3 points
+    And the answer key shows "Second question" with "No correct answer" and 2 points
+    And the answer key shows a maximum of 5 points
+
+  @answer-key
+  Scenario: An administrator reviews an annulled question and saves a score change
+    Given I use a desktop screen
+    And I am logged in as an administrator
+    And an official test has a saved answer key
+    When I open the answer key test editor
+    And I change the first question's "score" to "7"
+    And I select the editor tab "Answer key"
+    Then the answer key shows "Publication question 1" with "Correct choice" and 3 points
+    And the answer key shows "Second question" with "Annulled" and 0 points
+    And the answer key shows a maximum of 3 points
+    When I select the editor tab "Edit"
+    And I save the official test edits
+    And I should see "Changes saved."
+    And I select the editor tab "Answer key"
+    Then the answer key shows "Publication question 1" with "Correct choice" and 7 points
+    And the answer key shows a maximum of 7 points
+
+  @answer-key
+  Scenario Outline: An editor link does not reveal the key to another user
+    Given I am logged in as <actor>
+    And <test> test has a saved answer key
+    When I open the answer key test editor
+    Then I should see "Not authorized"
+    And the answer key tab is unavailable
+
+    Examples:
+      | actor            | test        |
+      | an administrator | a custom    |
+      | a student        | an official |
+
+  @answer-key
+  Scenario: A visitor following a custom editor link is asked to sign in
+    Given I am a visitor
+    And a custom test has a saved answer key
+    When I open the answer key test editor
+    Then the login is shown for the answer key editor
+    And the answer key tab is unavailable

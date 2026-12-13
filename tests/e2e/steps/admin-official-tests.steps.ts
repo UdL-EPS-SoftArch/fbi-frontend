@@ -195,7 +195,10 @@ When(/^I change the first question's "(score|correct answer)" to "([^"]+)"$/,
   async function (field: GradingField, value: string) {
     const question = firstQuestion(this.page);
     if (field === 'score') {
-      await question.getByRole('spinbutton', { name: 'Score', exact: true }).fill(value);
+      const score = question.getByRole('spinbutton', { name: 'Score', exact: true });
+      await score.fill('');
+      await score.fill(value);
+      await expect(score).toHaveValue(value);
     } else {
       await question.getByRole('radio', { name: value, exact: true }).click();
     }

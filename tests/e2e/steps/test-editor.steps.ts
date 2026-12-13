@@ -5,7 +5,7 @@ import type { Page, Route } from 'playwright';
 import { API, adminApiRequest, createAdminResource, createCustomTest, studentApiRequest } from '../support/admin-api.mjs';
 
 declare module '@cucumber/cucumber' {
-  interface World { firstEditorQuestion: string }
+  interface World { firstEditorQuestion: string; answerKeyEditorPath: string }
 }
 
 const list = (page: Page) => page.getByRole('region', { name: 'Questions', exact: true });
@@ -86,4 +86,74 @@ When('another editor saves {string} before my save receives {int}', async functi
     expect(response.status(), await response.text()).toBe(status);
     await route.fulfill({ response });
   });
+});
+
+const answerKey = (page: Page) => page.getByRole('tabpanel', { name: 'Answer key', exact: true });
+
+Given(/^an? (custom|official) test has a saved answer key$/, { timeout: 30_000 }, async function (kind: string) {
+  const request = this.page.request;
+  const title = `Answer key ${randomUUID()}`;
+  const subject = await createAdminResource(request, '/subjects', { name: title });
+  const official = kind === 'official';
+  const test = official
+    ? await createAdminResource(request, '/tests', { title, subject: subject.uri, testType: 'OFFICIAL', year: 2026 })
+    : await createCustomTest(request, subject.uri, title);
+  const api = official ? adminApiRequest : studentApiRequest;
+  const statements = ['First question', 'Second question', 'Third question', 'Fourth question', 'Fifth question'];
+  if (official) statements[0] = 'Publication question 1';
+  let secondQuestionUri = '';
+  for (const [index, questionText] of statements.slice(0, official ? 5 : 2).entries()) {
+    const score = [3, 2, 0, 0, 0][index];
+    const question = await (await api(request, '/questions', 'POST', { test: test.uri, questionText, score })).json();
+    await api(request, '/answerOptions', 'POST', { question: question.uri, optionText: 'Wrong choice', isCorrect: false });
+    await api(request, '/answerOptions', 'POST', {
+      question: question.uri, optionText: 'Correct choice', isCorrect: official || index === 0,
+    });
+    if (index === 1) secondQuestionUri = question.uri;
+  }
+  if (official) {
+    await api(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+    const periods = await (await api(request, '/leaderboardPeriods')).json();
+    const active = periods._embedded.leaderboardPeriods.find((period: { endsAt: string | null }) => !period.endsAt);
+    const idOf = (uri: string) => Number(uri.split('/').at(-1));
+    const correction = await (await api(request, '/leaderboard-corrections', 'POST', {
+      testId: idOf(test.uri), questionId: idOf(secondQuestionUri),
+      periodId: idOf(active._links.self.href), mode: 'ANNUL',
+    })).json();
+    await api(request, '/leaderboard-correction-applications', 'POST', {
+      correctionId: correction.id, reason: 'Ambiguous question',
+    });
+  }
+  const editor = official ? '/admin/official-tests' : '/my-tests';
+  this.answerKeyEditorPath = `${editor}/${test.uri.split('/').at(-1)}/edit`;
+});
+
+When('I open the answer key test editor', async function () {
+  await this.page.goto(`http://localhost:3000${this.answerKeyEditorPath}`);
+});
+
+When('I select the editor tab {string}', async function (name: string) {
+  await this.page.getByRole('tab', { name, exact: true }).click();
+});
+
+Then('the answer key shows {string} with {string} and {int} points', async function (statement: string, answer: string, score: number) {
+  const question = answerKey(this.page).getByRole('listitem').filter({ hasText: statement });
+  await expect(question.getByText(answer, { exact: true })).toBeVisible();
+  await expect(question.getByText(`Score: ${score}`, { exact: true })).toBeVisible();
+});
+
+Then('the answer key shows a maximum of {int} points', async function (score: number) {
+  await expect(answerKey(this.page).getByText(`Maximum score: ${score}`, { exact: true })).toBeVisible();
+  expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(this.page.viewportSize().width);
+});
+
+Then('the answer key tab is unavailable', async function () {
+  await expect(this.page.getByRole('tab', { name: 'Answer key', exact: true })).toHaveCount(0);
+  await expect(this.page.getByText('Correct choice', { exact: true })).toHaveCount(0);
+});
+
+Then('the login is shown for the answer key editor', async function () {
+  await expect(this.page).toHaveURL(url =>
+    url.pathname === '/login' && url.searchParams.get('returnTo') === this.answerKeyEditorPath);
+  await expect(this.page.getByLabel('Username', { exact: true })).toBeVisible();
 });
