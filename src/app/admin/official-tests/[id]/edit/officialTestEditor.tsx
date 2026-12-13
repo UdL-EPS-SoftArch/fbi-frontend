@@ -16,6 +16,8 @@ import { clientAuthProvider } from "@/lib/authProvider";
 import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
 import { applyDetailErrors, DETAIL_FIELDS, OfficialTestDetailsFields } from "../../officialTestDetailsFields";
 import { detailsOf, detailsPayload, sameDetails, type SubjectChoice } from "../../testDetails";
+import { AnswerKey } from "@/components/test-editor/answerKey";
+import { EditorTabs } from "@/components/test-editor/editorTabs";
 import { QuestionList, type QuestionChange } from "@/app/my-tests/[id]/edit/QuestionList";
 import { prepareOfficialTestEdits } from "./actions";
 import type { EditorQuestion, OfficialTestEdit, QuestionValues, TestDetails } from "./editTypes";
@@ -96,6 +98,8 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
                     } else {
                         await answers.updateAnswerOption(edit.next, { isCorrect: true }, etag);
                         question.answerId = edit.next;
+                        setQuestions(current => current.map(item =>
+                            item.id === edit.questionId ? { ...item, answerId: edit.next } : item));
                     }
                 }
                 completed++;
@@ -181,77 +185,79 @@ export function OfficialTestEditor({ id, details, subjectChoices, questions: ini
                 <h1 id={`${formId}-heading`}>Edit official test</h1>
                 <p className="break-words">{savedTitle}</p>
             </header>
-            <FormProvider {...form}>
-                <form aria-labelledby={`${formId}-heading`} className="grid min-w-0 gap-5" noValidate
-                      onSubmit={event => void handleSubmit(submit)(event)}>
-                    {submittedCount > 0 && (
-                        <p className="break-words border-2 border-primary bg-card p-4" role="status">
-                            {submittedAttemptsWarning(submittedCount)}
-                        </p>
-                    )}
-                    <fieldset className="grid min-w-0 gap-5" disabled={busy || conflict}>
-                        <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
-                                                   subjectLocked={submittedCount > 0}/>
-                        <QuestionList testId={id} questions={questions} disabled={busy || conflict || pending !== null}
-                                      onChange={changeQuestions} renderGrading={question => {
-                            const key = questionKey(question.id);
-                            const scoreId = `${formId}-score-${question.id}`;
-                            const answerLabel = `${formId}-answer-${question.id}`;
-                            const scoreError = errors.questions?.[key]?.score;
-                            return (
-                                <fieldset key={question.id} className="grid min-w-0 gap-4">
-                                    <legend className="max-w-full break-words px-1 font-semibold">{question.text}</legend>
-                                    <div className="grid max-w-36 gap-2">
-                                        <Label htmlFor={scoreId}>Score</Label>
-                                        <Input id={scoreId} type="number" min={0} max={2147483647} step={1}
-                                               aria-invalid={Boolean(scoreError)}
-                                               aria-describedby={scoreError ? `${scoreId}-error` : undefined}
-                                               {...register(`questions.${key}.score`, {
-                                                   valueAsNumber: true,
-                                                   validate: value => (Number.isInteger(value) && value >= 0 && value <= 2147483647)
-                                                       || "Enter a non-negative whole number up to 2,147,483,647.",
-                                               })}/>
-                                        {scoreError && <p id={`${scoreId}-error`} className="text-sm text-danger-text">
-                                            {scoreError.message}
-                                        </p>}
-                                    </div>
-                                    {question.options.length > 0 && (
-                                        <div className="grid gap-2">
-                                            <p id={answerLabel} className="text-sm font-semibold">Correct answer</p>
-                                            <Controller control={control} name={`questions.${key}.answerId`}
-                                                        render={({ field }) => (
-                                                <RadioGroup aria-labelledby={answerLabel} value={field.value} onValueChange={field.onChange}
-                                                            disabled={busy || conflict}>
-                                                    {question.options.map(option => {
-                                                        const optionId = `${answerLabel}-${option.id}`;
-                                                        return (
-                                                            <div className="flex min-w-0 items-center gap-2" key={option.id}>
-                                                                <RadioGroupItem id={optionId} value={option.id}/>
-                                                                <Label className="min-w-0 break-words py-2" htmlFor={optionId}>{option.text}</Label>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </RadioGroup>
-                                            )}/>
+            <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
+                <FormProvider {...form}>
+                    <form aria-labelledby={`${formId}-heading`} className="grid min-w-0 gap-5" noValidate
+                          onSubmit={event => void handleSubmit(submit)(event)}>
+                        {submittedCount > 0 && (
+                            <p className="break-words border-2 border-primary bg-card p-4" role="status">
+                                {submittedAttemptsWarning(submittedCount)}
+                            </p>
+                        )}
+                        <fieldset className="grid min-w-0 gap-5" disabled={busy || conflict}>
+                            <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
+                                                       subjectLocked={submittedCount > 0}/>
+                            <QuestionList testId={id} questions={questions} disabled={busy || conflict || pending !== null}
+                                          onChange={changeQuestions} renderGrading={question => {
+                                const key = questionKey(question.id);
+                                const scoreId = `${formId}-score-${question.id}`;
+                                const answerLabel = `${formId}-answer-${question.id}`;
+                                const scoreError = errors.questions?.[key]?.score;
+                                return (
+                                    <fieldset key={question.id} className="grid min-w-0 gap-4">
+                                        <legend className="max-w-full break-words px-1 font-semibold">{question.text}</legend>
+                                        <div className="grid max-w-36 gap-2">
+                                            <Label htmlFor={scoreId}>Score</Label>
+                                            <Input id={scoreId} type="number" min={0} max={2147483647} step={1}
+                                                   aria-invalid={Boolean(scoreError)}
+                                                   aria-describedby={scoreError ? `${scoreId}-error` : undefined}
+                                                   {...register(`questions.${key}.score`, {
+                                                       valueAsNumber: true,
+                                                       validate: value => (Number.isInteger(value) && value >= 0 && value <= 2147483647)
+                                                           || "Enter a non-negative whole number up to 2,147,483,647.",
+                                                   })}/>
+                                            {scoreError && <p id={`${scoreId}-error`} className="text-sm text-danger-text">
+                                                {scoreError.message}
+                                            </p>}
                                         </div>
-                                    )}
-                                </fieldset>
-                            );
-                        }}/>
-                    </fieldset>
-                    <Button type="submit" className="justify-self-start" aria-disabled={busy || conflict}>
-                        {busy ? "Saving…" : "Save changes"}
-                    </Button>
-                    <FormError error={error} shownFields={DETAIL_FIELDS}/>
-                    {conflict && (
-                        <div role="alert" className="grid justify-items-start gap-2 border-2 border-primary bg-card p-4">
-                            <p>Changed by another administrator – reload</p>
-                            <Button type="button" variant="outline" onClick={() => window.location.reload()}>Reload</Button>
-                        </div>
-                    )}
-                    <p role="status" className="empty:hidden">{status}</p>
-                </form>
-            </FormProvider>
+                                        {question.options.length > 0 && (
+                                            <div className="grid gap-2">
+                                                <p id={answerLabel} className="text-sm font-semibold">Correct answer</p>
+                                                <Controller control={control} name={`questions.${key}.answerId`}
+                                                            render={({ field }) => (
+                                                    <RadioGroup aria-labelledby={answerLabel} value={field.value} onValueChange={field.onChange}
+                                                                disabled={busy || conflict}>
+                                                        {question.options.map(option => {
+                                                            const optionId = `${answerLabel}-${option.id}`;
+                                                            return (
+                                                                <div className="flex min-w-0 items-center gap-2" key={option.id}>
+                                                                    <RadioGroupItem id={optionId} value={option.id}/>
+                                                                    <Label className="min-w-0 break-words py-2" htmlFor={optionId}>{option.text}</Label>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </RadioGroup>
+                                                )}/>
+                                            </div>
+                                        )}
+                                    </fieldset>
+                                );
+                            }}/>
+                        </fieldset>
+                        <Button type="submit" className="justify-self-start" aria-disabled={busy || conflict}>
+                            {busy ? "Saving…" : "Save changes"}
+                        </Button>
+                        <FormError error={error} shownFields={DETAIL_FIELDS}/>
+                        {conflict && (
+                            <div role="alert" className="grid justify-items-start gap-2 border-2 border-primary bg-card p-4">
+                                <p>Changed by another administrator – reload</p>
+                                <Button type="button" variant="outline" onClick={() => window.location.reload()}>Reload</Button>
+                            </div>
+                        )}
+                        <p role="status" className="empty:hidden">{status}</p>
+                    </form>
+                </FormProvider>
+            </EditorTabs>
             <ConfirmDialog
                 open={pending !== null}
                 onOpenChange={open => { if (!open && !running.current) setPending(null); }}

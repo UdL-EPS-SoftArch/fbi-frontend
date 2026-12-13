@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { readPages } from "@/api/halService";
 import { QuestionService } from "@/api/questionApi";
-import { questionRow } from "@/types/question";
+import { AnswerOptionService } from "@/api/answerOptionApi";
+import { loadEditorQuestion } from "@/lib/loadEditorQuestion";
 import { SubjectService } from "@/api/subjectApi";
 import { TestService } from "@/api/testApi";
 import { serverAuthProvider } from "@/lib/authProvider";
@@ -39,9 +40,10 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
         }
 
         const questionService = new QuestionService(serverAuthProvider);
+        const optionService = new AnswerOptionService(serverAuthProvider);
         const questions = [];
         for await (const items of readPages(page => questionService.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
-            questions.push(...items.map(questionRow));
+            questions.push(...await Promise.all(items.map(question => loadEditorQuestion(question, optionService))));
         }
 
         return {
@@ -57,8 +59,9 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
     return (
         <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10 sm:px-6">
             <h1 id="custom-test-editor">Edit custom test</h1>
-            <CustomTestEditor key={id} id={id} {...editor}/>
-            <CustomQuestionList key={id} testId={id} initialQuestions={questions}/>
+            <CustomQuestionList key={id} testId={id} initialQuestions={questions}>
+                <CustomTestEditor id={id} {...editor}/>
+            </CustomQuestionList>
         </main>
     );
 }

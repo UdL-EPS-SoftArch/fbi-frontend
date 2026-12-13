@@ -1,5 +1,7 @@
 "use client";
 
+import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerKey";
+import { EditorTabs } from "@/components/test-editor/editorTabs";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { ApiError, toApiError } from "@/api/apiError";
@@ -187,13 +189,26 @@ export function QuestionList<Q extends QuestionRow>({
     );
 }
 
-export function CustomQuestionList({ testId, initialQuestions }: { testId: string; initialQuestions: QuestionRow[] }) {
+export function CustomQuestionList({ testId, initialQuestions, children }: {
+    testId: string;
+    initialQuestions: EditorQuestion[];
+    children: ReactNode;
+}) {
     const [questions, setQuestions] = useState(initialQuestions);
-    return <QuestionList testId={testId} questions={questions} onChange={change => {
+
+    function changeQuestion(change: QuestionChange) {
         setQuestions(current => {
             if (change.kind === "delete") return current.filter(question => question.id !== change.id);
-            if (change.kind === "add") return [...current, change.question];
-            return current.map(question => question.id === change.question.id ? change.question : question);
+            if (change.kind === "add") return [...current, { ...change.question, answerId: "", options: [] }];
+            return current.map(question =>
+                question.id === change.question.id ? { ...question, ...change.question } : question);
         });
-    }}/>;
+    }
+
+    return (
+        <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
+            {children}
+            <QuestionList testId={testId} questions={questions} onChange={changeQuestion}/>
+        </EditorTabs>
+    );
 }

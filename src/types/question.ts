@@ -12,6 +12,7 @@ export interface QuestionEntity {
     orderIndex?: number;
     /** Read-only. */
     scored?: boolean;
+    annulled?: boolean | null;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -27,6 +28,7 @@ export type QuestionRow = {
     id: string;
     text: string;
     score: number;
+    annulled?: boolean;
 };
 
 export function questionRow(question: Question): QuestionRow {
@@ -34,5 +36,6 @@ export function questionRow(question: Question): QuestionRow {
         id: question.link("self").href.split("/").at(-1)!,
         text: question.questionText,
         score: question.score,
+        annulled: question.annulled === true,
     };
 }
