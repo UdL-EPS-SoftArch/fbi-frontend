@@ -20,8 +20,8 @@ Some backend user stories disagree with `Context-FBI.md` §2.4. These frontend s
 
 | Topic | Backend user story says | Context §2.4 (followed here) |
 |---|---|---|
-| Which attempt counts | First attempt only (US-EST-05, US-EST-49) | **Personal best** per official test; a retake counts only if strictly higher (§2.4.2) |
-| Tie-breakers | "Who reached the score first" (US-COM-06, US-COM-10) | Fewer attempts to reach the best, then less cumulative time, then shared rank; ordered by `username` for display (§2.4.2) |
+| Which attempt counts | First attempt only (US-EST-05, US-EST-49) | **Decided: first attempt only** (UdL-EPS-SoftArch/fbi-API#211). Retakes are practice and never change the leaderboard; this overrides the personal best of §2.4.2 |
+| Tie-breakers | "Who reached the score first" (US-COM-06, US-COM-10) | Fewer counted (first) attempts, then less cumulative time on them, then shared rank; ordered by `username` for display (as the backend calculates them, fbi-API#211) |
 | Leaderboard periods | Period filter and closing periods (US-COM-07, US-ADM-18, US-EST-06) | Lifetime rankings; periods and resets are **future scope** (§2.4.2) |
 | Private custom test | Link-only for logged-in users (US-EST-38, US-COM-05) | `published` + `is_public=false` is usable **by its author only** (§2.4.4). The table in §2.4.4 is followed until the open question in US-EST-38 is resolved |
 | Test versioning | Each attempt keeps the version taken (US-ADM-31, US-EST-44) | Only stored **scores** are preserved; old question text is not reconstructable (§2.4.5) |
