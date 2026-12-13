@@ -8,3 +8,11 @@ export interface UserBadgeEntity {
 }
 
 export type UserBadge = UserBadgeEntity & Resource;
+
+/** A row of `/userBadges/search/findMine?projection=myBadge`: the badge's details come along. */
+export interface MyBadgeEntity extends UserBadgeEntity {
+    name: string;
+    description?: string;
+}
+
+export type MyBadge = MyBadgeEntity & Resource;

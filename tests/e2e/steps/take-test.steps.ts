@@ -178,3 +178,53 @@ Then('I should be on the results page of the attempt', async function () {
 Then(/^the browser should have sent (\d+) submissions?$/, async function (count: number) {
   expect(this.submissions).toBe(count);
 });
+
+// Results (FE-EST-03)
+
+Given('a badge for completing official tests is available', async function () {
+  this.badgeName = `Finisher ${Date.now()}`;
+  // Badges are awarded when a test is submitted, not when they are created.
+  await api(this.page.request, 'admin', '/badges', 'POST', {
+    name: this.badgeName, description: 'Complete an official test', isActive: true,
+    requirementType: 'OFFICIAL_TESTS_COMPLETED', requirementValue: 1,
+  });
+});
+
+When('I submit the test', async function () {
+  await this.page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await this.page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+});
+
+Given('the student has already submitted the test once', async function () {
+  const attempt = await api(this.page.request, 'demo', '/testAttempts', 'POST', { test: this.takeTest });
+  await api(this.page.request, 'demo', attempt.uri, 'PATCH', { status: 'SUBMITTED' });
+});
+
+Given('an administrator has submitted an attempt of the test', async function () {
+  this.attempt = await api(this.page.request, 'admin', '/testAttempts', 'POST', { test: this.takeTest });
+  await api(this.page.request, 'admin', this.attempt.uri, 'PATCH', { status: 'SUBMITTED' });
+});
+
+When('I open the results page of that attempt', async function () {
+  await this.page.goto(`${APP}${this.attempt.uri.replace('/testAttempts/', '/attempts/')}`);
+});
+
+Then(/^I should see the score "([^"]*)"$/, async function (score: string) {
+  await expect(this.page.getByText(score, { exact: true })).toBeVisible();
+});
+
+Then(/^I should see the counts (\d+) correct, (\d+) incorrect and (\d+) unanswered$/,
+  async function (correct: number, incorrect: number, unanswered: number) {
+    for (const [label, value] of [['Correct', correct], ['Incorrect', incorrect], ['Unanswered', unanswered]] as const) {
+      const term = this.page.locator('dt', { hasText: new RegExp(`^${label}$`) });
+      await expect(term.locator('xpath=following-sibling::dd[1]')).toHaveText(String(value));
+    }
+  });
+
+Then('I should see that I earned the new badge', async function () {
+  await expect(this.page.getByText(`You earned a badge: ${this.badgeName}`, { exact: true })).toBeVisible();
+});
+
+Then(/^I should see the links "([^"]*)", "([^"]*)" and "([^"]*)"$/, async function (first: string, second: string, third: string) {
+  for (const name of [first, second, third]) await expect(this.page.getByRole('link', { name, exact: true })).toBeVisible();
+});

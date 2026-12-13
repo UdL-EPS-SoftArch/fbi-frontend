@@ -2,7 +2,7 @@ import type { AuthProvider } from "@/lib/authProvider";
 import type { Badge } from "@/types/badge";
 import type { PageParams, PageResult } from "@/types/page";
 import type { User } from "@/types/user";
-import type { UserBadge } from "@/types/userBadge";
+import type { MyBadge, UserBadge } from "@/types/userBadge";
 import { HalService } from "./halService";
 
 /** Awarded by the server; owners can only toggle `isVisible` (Context 2.4.6). */
@@ -20,6 +20,11 @@ export class UserBadgeService extends HalService<UserBadge> {
     // Backend searches
     getUserBadgesByUser(user: User, params?: PageParams): Promise<PageResult<UserBadge>> {
         return this.search("findByUser", { user: user.uri ?? "" }, params);
+    }
+
+    /** The current user's badges with their names (one request). */
+    async getMyBadges(params?: PageParams): Promise<PageResult<MyBadge>> {
+        return await this.search("findMine", { projection: "myBadge" }, params) as PageResult<MyBadge>;
     }
 
     // HAL links
