@@ -2,7 +2,7 @@ import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
-import type { CatalogTest, CustomTestInput, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
+import type { CatalogQuery, CatalogTest, CustomTestInput, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
 import { getHal, mergeHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
@@ -46,13 +46,23 @@ export class TestService extends HalService<Test> {
     }
     /** Published and public tests of the subject, as the backend filters them (FE-COM-01). */
     /**
-     * The public catalog (US-COM-03): published public tests only, filtered by the backend, newest first.
-     * The `catalogTest` projection brings the subject name and the number of questions in one request.
+     * The public catalog (US-COM-03, US-COM-04): published public tests only, filtered by the backend.
+     * Every filter is optional and they are combined; the keyword ignores case and accents. Newest first,
+     * or most completed attempts first with `popular`. The `catalogTest` projection brings the subject
+     * name and the number of questions in one request.
      */
-    async getCatalog(params?: PageParams): Promise<PageResult<CatalogTest>> {
-        const page = await this.search("catalog", { projection: "catalogTest" }, {
-            sort: ["publishedAt,desc", "id,desc"], ...params,
-        });
+    async getCatalog(filters: CatalogQuery = {}, params?: PageParams): Promise<PageResult<CatalogTest>> {
+        const args: Record<string, string> = { projection: "catalogTest" };
+        if (filters.text) args.text = filters.text;
+        if (filters.subject) args.subject = filters.subject;
+        if (filters.type) args.type = filters.type;
+        if (filters.difficulty) args.difficulty = filters.difficulty;
+        // Spring splits a comma-separated value into the list of tags; a test matches ANY of them.
+        if (filters.tags?.length) args.tags = filters.tags.join(",");
+        const page = filters.popular
+            // The popularity query sorts by itself: a sort parameter would be added after its ORDER BY.
+            ? await this.search("catalogByPopularity", args, { ...params, sort: undefined })
+            : await this.search("catalog", args, { sort: ["publishedAt,desc", "id,desc"], ...params });
         return page as unknown as PageResult<CatalogTest>;
     }
 
