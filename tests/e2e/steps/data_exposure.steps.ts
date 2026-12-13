@@ -52,6 +52,8 @@ When('I open its take page, recording what the browser receives', async function
     })));
   });
   await this.page.goto(`${APP}${this.takePath}`);
+  // Opening the page never creates an attempt: the questions appear once it is started.
+  await this.page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(this.page.getByRole('radio').first()).toBeVisible();
   // Give the requests started by the page itself (such as /identity) time to finish.
   await this.page.waitForTimeout(1500);
@@ -59,7 +61,7 @@ When('I open its take page, recording what the browser receives', async function
 });
 
 Then('I should see the question and both options', async function () {
-  await expect(this.page.getByRole('heading', { name: /closest to the Sun/ })).toBeVisible();
+  await expect(this.page.getByText(/closest to the Sun/)).toBeVisible();
   await expect(this.page.getByRole('radio', { name: 'Mercury' })).toBeVisible();
   await expect(this.page.getByRole('radio', { name: 'Venus' })).toBeVisible();
 });

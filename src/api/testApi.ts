@@ -2,9 +2,9 @@ import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
-import type { CatalogTest, Test, TestDetail, TestInput } from "@/types/test";
+import type { CatalogTest, FeaturedTest, Test, TestDetail, TestInput } from "@/types/test";
 import type { User } from "@/types/user";
-import { getHal, mergeHal } from "./halClient";
+import { getHal, mergeHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
 
 type CustomTestEdit = { submittedAttemptCount: number } & Resource;
@@ -21,6 +21,11 @@ export class TestService extends HalService<Test> {
     /** Public fields only (FE-COM-05): never questions, options or correct answers. */
     async getTestDetail(id: string): Promise<TestDetail> {
         return mergeHal<TestDetail>(await getHal(`/tests/${id}?projection=testDetail`, this.authProvider));
+    }
+    /** Public: at most 6 featured tests, or the backend's fallback list (FE-COM-02). */
+    async getFeaturedTests(): Promise<FeaturedTest[]> {
+        const resource = await getHal("/featuredTests", this.authProvider);
+        return mergeHalArray<FeaturedTest>(resource.embeddedArray("tests") || []);
     }
     createTest(test: TestInput): Promise<Test> { return this.create(test); }
     updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {

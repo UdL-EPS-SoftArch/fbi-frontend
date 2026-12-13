@@ -5,12 +5,11 @@ import { SubjectService } from "@/api/subjectApi";
 import { TestService } from "@/api/testApi";
 import { StatusPage } from "@/app/components/statusPage";
 import { EmptyState } from "@/components/common/emptyState";
-import { Badge } from "@/components/ui/badge";
+import { TestTypeBadge } from "@/components/common/testTypeBadge";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { loadOnServer } from "@/lib/loadOnServer";
 import { toSubjectTestView, type SubjectTestView } from "@/lib/mappers/public";
-import { cn } from "@/lib/utils";
-import type { Test, TestType } from "@/types/test";
+import type { Test } from "@/types/test";
 
 export const metadata: Metadata = { title: "Subject" };
 
@@ -34,16 +33,6 @@ async function loadSubject(id: string): Promise<SubjectPageView | null> {
         if (page + 1 >= result.page.totalPages) break;
     }
     return { name: subject.name, description: subject.description ?? "", tests: tests.map(toSubjectTestView) };
-}
-
-const TYPE_BADGE: Record<TestType, { label: string; className: string }> = {
-    OFFICIAL: { label: "Official", className: "bg-yellow-arcade text-ink-dark" },
-    CUSTOM: { label: "Custom", className: "bg-cyan-arcade text-background" },
-};
-
-function TypeBadge({ type }: { type: TestType }) {
-    const { label, className } = TYPE_BADGE[type];
-    return <Badge variant="secondary" className={cn("font-pixel", className)}>{label}</Badge>;
 }
 
 export default async function SubjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -107,7 +96,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
                                         <span className="font-mono text-base tabular-nums text-text-2">{test.year}</span>
                                     )}
                                 </div>
-                                <TypeBadge type={test.type}/>
+                                <TestTypeBadge type={test.type}/>
                             </li>
                         ))}
                     </ul>

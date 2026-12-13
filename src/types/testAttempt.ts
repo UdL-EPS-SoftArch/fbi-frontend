@@ -20,6 +20,10 @@ export interface TestAttemptEntity {
     questionIds?: number[];
     startedAt?: string;
     submittedAt?: string;
+    /** The test was withdrawn: the attempt can still be submitted, but its result does not count. */
+    withdrawn?: boolean;
+    /** A custom test or a later attempt of an official test: it never changes the leaderboard. */
+    practice?: boolean;
 }
 
 /** The user is taken from the authenticated session. */

@@ -22,8 +22,9 @@ export class AnswerAttemptService extends HalService<AnswerAttempt> {
     }
 
     // Backend searches (an attempt has no `answerAttempts` link)
-    getAnswerAttemptsByAttempt(attempt: TestAttempt, params?: PageParams): Promise<PageResult<AnswerAttempt>> {
-        return this.search("findByAttempt", { attempt: attempt.uri ?? "" }, params);
+    getAnswerAttemptsByAttempt(attempt: TestAttempt | string, params?: PageParams): Promise<PageResult<AnswerAttempt>> {
+        const uri = typeof attempt === "string" ? attempt : attempt.uri ?? "";
+        return this.search("findByAttempt", { attempt: uri }, params);
     }
 
     // HAL links
