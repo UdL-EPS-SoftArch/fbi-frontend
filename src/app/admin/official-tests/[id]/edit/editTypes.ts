@@ -1,3 +1,4 @@
+import type { QuestionRow } from "@/types/question";
 import type { OfficialTestDetails } from "../../testDetails";
 
 export type TestDetails = OfficialTestDetails;
@@ -7,9 +8,7 @@ export type QuestionValues = {
     answerId: string;
 };
 
-export type EditorQuestion = QuestionValues & {
-    id: string;
-    text: string;
+export type EditorQuestion = QuestionRow & Pick<QuestionValues, "answerId"> & {
     options: { id: string; text: string }[];
 };
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { questionRow } from "@/types/question";
 import type { Resource } from "halfred";
 import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError } from "@/api/apiError";
@@ -30,7 +31,7 @@ async function loadEditor(id: string) {
 
     async function loadQuestions() {
         const result: EditorQuestion[] = [];
-        for await (const items of readPages(page => questions.getQuestionsByTest(test, { page, size: 50 }))) {
+        for await (const items of readPages(page => questions.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
             const batch = await Promise.all(items.map(async question => {
                 const questionId = resourceId(question);
                 const { items: answers } = await options.getAnswerKey(`/questions/${questionId}`, { size: 50 });
@@ -39,9 +40,7 @@ async function loadEditor(id: string) {
                 }
                 const correct = answers.find(answer => answer.isCorrect);
                 return {
-                    id: questionId,
-                    text: question.questionText,
-                    score: question.score,
+                    ...questionRow(question),
                     answerId: correct ? resourceId(correct) : "",
                     options: answers.map(answer => ({ id: resourceId(answer), text: answer.optionText })),
                 };
