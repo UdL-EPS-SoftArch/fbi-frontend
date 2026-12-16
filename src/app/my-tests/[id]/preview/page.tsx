@@ -35,6 +35,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
         return {
             view,
             incomplete: [...new Set(incomplete.map(idOf))],
+            isCustomDraft: !official && test.status === "DRAFT",
             editor: official ? `/admin/official-tests/${id}/edit` : `/my-tests/${id}/edit`,
         };
     });

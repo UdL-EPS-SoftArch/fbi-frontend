@@ -9,11 +9,12 @@ import { buttonVariants } from "@/components/ui/button";
 import type { TakeTestView } from "@/lib/mappers/takeTest";
 import { gradePreview } from "./actions";
 
-export function PreviewTest({ id, view, editor, incomplete }: {
+export function PreviewTest({ id, view, editor, incomplete, isCustomDraft }: {
     id: string;
     view: TakeTestView;
     editor: string;
     incomplete: string[];
+    isCustomDraft: boolean;
 }) {
     const [selected, setSelected] = useState<Record<string, string>>({});
     const [score, setScore] = useState<number | null>(null);
@@ -35,7 +36,9 @@ export function PreviewTest({ id, view, editor, incomplete }: {
                     <p className="font-semibold text-yellow-arcade">Preview</p>
                     <p>This run stays out of your history and the leaderboards.</p>
                 </div>
-                <Link href={editor} className={buttonVariants({ variant: "outline" })}>Back to editor</Link>
+                {isCustomDraft
+                    ? <a href={editor} className={buttonVariants({ variant: "outline" })}>Back to editor</a>
+                    : <Link href={editor} className={buttonVariants({ variant: "outline" })}>Back to editor</Link>}
             </section>
         )}>
             {score !== null ? (

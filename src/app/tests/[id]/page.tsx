@@ -147,7 +147,9 @@ function Actions({
             <div className="flex flex-wrap gap-3">
                 {editable && (
                     <Button asChild>
-                        <Link href={`/my-tests/${id}/edit`}>Edit</Link>
+                        {status === "DRAFT"
+                            ? <a href={`/my-tests/${id}/edit`}>Edit</a>
+                            : <Link href={`/my-tests/${id}/edit`}>Edit</Link>}
                     </Button>
                 )}
 

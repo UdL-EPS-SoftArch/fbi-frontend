@@ -50,6 +50,7 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
 
         return {
             questions,
+            isDraft: test.status === "DRAFT",
             details: { title: test.title, description: test.description ?? "", subject: subjectUri },
             subjectChoices: choices,
             submittedAttemptCount,
@@ -57,16 +58,20 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
     });
     if (!result.ok) return result.fallback;
 
-    const { questions, ...editor } = result.data;
+    const { questions, isDraft, ...editor } = result.data;
     return (
         <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10 sm:px-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
                 <h1 id="custom-test-editor">Edit custom test</h1>
                 <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
             </header>
-            <CustomQuestionList key={id} testId={id} initialQuestions={questions}>
-                <CustomTestEditor id={id} {...editor}/>
-            </CustomQuestionList>
+            {isDraft ? (
+                <CustomTestEditor key={id} id={id} draftQuestions={questions} {...editor}/>
+            ) : (
+                <CustomQuestionList key={id} testId={id} initialQuestions={questions}>
+                    <CustomTestEditor id={id} {...editor}/>
+                </CustomQuestionList>
+            )}
         </main>
     );
 }
