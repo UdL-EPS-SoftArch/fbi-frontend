@@ -33,6 +33,8 @@ export type RetakeView = {
 export type TakeAttemptView = {
     id: string;
     withdrawn: boolean;
+    /** An administrator's run (FE-ADM-15): as stored by the backend, it never counts. */
+    validation: boolean;
     answers: Record<string, { answerId: string; optionId: string }>;
 };
 
