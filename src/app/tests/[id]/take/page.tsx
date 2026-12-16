@@ -58,6 +58,7 @@ async function loadTakeTest(id: string, user: User): Promise<TakePageView | null
         attempt: attempt && answers ? {
             id: idOf(attempt.uri),
             withdrawn: attempt.withdrawn === true || test.status === "WITHDRAWN",
+            validation: attempt.attemptType === "VALIDATION",
             answers,
         } : null,
     };

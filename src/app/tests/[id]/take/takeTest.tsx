@@ -16,13 +16,22 @@ type Props = { testId: string; test: TakeTestView; attempt: TakeAttemptView | nu
 
 export function TakeTest({ testId, test, attempt }: Props) {
     return (
-        <TakeLayout test={test}>
+        <TakeLayout test={test} banner={attempt?.validation && <ValidationNote/>}>
             {test.questions.length === 0
                 ? <EmptyState title="This test has no questions"/>
                 : attempt
                     ? <Attempt test={test} attempt={attempt}/>
                     : <StartPanel testId={testId} questionCount={test.questions.length}/>}
         </TakeLayout>
+    );
+}
+
+/** Administrators' attempts never compete with students (FE-ADM-15). */
+function ValidationNote() {
+    return (
+        <p role="note" aria-label="Attempt type" className="px-dim w-fit bg-surface-1 px-4 py-3 text-xl">
+            Validation – not competitive
+        </p>
     );
 }
 
