@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { type ApiError, toApiError } from "@/api/apiError";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { ApiError, toApiError } from "@/api/apiError";
+import { QuestionService } from "@/api/questionApi";
+import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerKey";
+import { EditorTabs } from "@/components/test-editor/editorTabs";
+import { questionRow } from "@/types/question";
+import { useUnsavedDraftWarning } from "@/lib/useUnsavedDraftWarning";
+import { QuestionList, type QuestionChange } from "./QuestionList";
+import { getQuestionEditVersion } from "./questionVersion";
 import { TestService } from "@/api/testApi";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
@@ -19,34 +26,99 @@ import { useRetryCountdown } from "@/lib/useRetryCountdown";
 const fields = ["title", "description", "subject"] as const;
 type Field = typeof fields[number];
 type Details = Record<Field, string>;
+type EditorValues = Details & { questions: EditorQuestion[] };
 
 type Props = {
     id: string;
     details: Details;
     subjectChoices: { uri: string; name: string; archived: boolean }[];
     submittedAttemptCount: number;
+    draftQuestions?: EditorQuestion[];
 };
 
-export function CustomTestEditor({ id, details, subjectChoices, submittedAttemptCount }: Props) {
+export function CustomTestEditor({ id, details, subjectChoices, submittedAttemptCount, draftQuestions }: Props) {
     const router = useRouter();
     const redirectOnError = useApiErrorRedirect();
     const [error, setApiError] = useState<ApiError | null>(null);
     const retryIn = useRetryCountdown(error);
-    const { register, handleSubmit, setError, setFocus, formState: { errors, isSubmitting } } =
-        useForm<Details>({ defaultValues: details });
+    const isDraft = draftQuestions !== undefined;
+    const savedDetails = useRef(details);
+    const savedQuestions = useRef(new Map(draftQuestions?.map(question => [question.id, question])));
+    const saving = useRef(false);
+    const [saved, setSaved] = useState(false);
+    const [statementDirty, setStatementDirty] = useState(false);
+    const { register, control, handleSubmit, reset, setValue, setError, setFocus,
+        formState: { errors, isDirty, isSubmitting } } =
+        useForm<EditorValues>({ defaultValues: { ...details, questions: draftQuestions ?? [] } });
+    const { append, remove } = useFieldArray({ control, name: "questions" });
+    const questions = useWatch({ control, name: "questions" });
+    useUnsavedDraftWarning(isDraft && (isDirty || statementDirty));
     const detailPath = `/tests/${id}`;
     const failures = error?.publicationRequirements?.filter(requirement => !requirement.passed) ?? [];
 
-    async function save(values: Details) {
+    function changeQuestion(change: QuestionChange) {
+        setSaved(false);
+        if (change.kind === "add") {
+            append({ ...change.question, answerId: "", options: [] });
+            return;
+        }
+        const id = change.kind === "delete" ? change.id : change.question.id;
+        const index = questions.findIndex(question => question.id === id);
+        if (index < 0) return;
+        if (change.kind === "delete") remove(index);
+        else setValue(`questions.${index}.text`, change.question.text, { shouldDirty: true });
+    }
+
+    async function persistQuestions(current: EditorQuestion[], service: QuestionService) {
+        const persisted = savedQuestions.current;
+        const next: EditorQuestion[] = [];
+        for (const [index, question] of current.entries()) {
+            const previous = persisted.get(question.id);
+            let updated = question;
+            if (!previous) {
+                const created = await service.createQuestion({ test: `/tests/${id}`, questionText: question.text });
+                updated = { ...question, ...questionRow(created) };
+                setValue(`questions.${index}`, updated, { shouldDirty: true });
+            } else if (question.text !== previous.text) {
+                const version = await getQuestionEditVersion(question.id, previous.text);
+                if (!version.ok) throw new ApiError(version);
+                const edited = await service.updateQuestion(question.id, { questionText: question.text }, version.etag);
+                updated = { ...question, ...questionRow(edited) };
+            }
+            persisted.set(updated.id, updated);
+            next.push(updated);
+        }
+
+        const kept = new Set(next.map(question => question.id));
+        for (const questionId of persisted.keys()) {
+            if (kept.has(questionId)) continue;
+            await service.deleteQuestion(questionId);
+            persisted.delete(questionId);
+        }
+        return next;
+    }
+
+    async function save(values: EditorValues) {
+        if (saving.current) return;
+        saving.current = true;
         setApiError(null);
+        setSaved(false);
         const changes: Partial<Details> = {};
         for (const field of fields) {
-            if (values[field] !== details[field]) changes[field] = values[field];
+            if (values[field] !== savedDetails.current[field]) changes[field] = values[field];
         }
 
         try {
+            const auth = clientAuthProvider();
             if (Object.keys(changes).length > 0) {
-                await new TestService(clientAuthProvider()).updateTest(id, changes);
+                await new TestService(auth).updateTest(id, changes);
+                savedDetails.current = { ...savedDetails.current, ...changes };
+            }
+            if (isDraft) {
+                const questions = await persistQuestions(values.questions, new QuestionService(auth));
+                reset({ ...savedDetails.current, questions });
+                setSaved(true);
+                return;
             }
             router.replace(detailPath);
             router.refresh();
@@ -55,11 +127,13 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
             if (redirectOnError(apiError)) return;
             applyFieldErrors(apiError, setError, fields);
             setApiError(apiError);
+        } finally {
+            saving.current = false;
         }
     }
 
-    return (
-        <form aria-labelledby="custom-test-editor" noValidate onSubmit={handleSubmit(save)}
+    const form = (
+        <form aria-labelledby="custom-test-editor" noValidate onSubmit={event => void handleSubmit(save)(event)}
               className="grid min-w-0 gap-5">
             {submittedAttemptCount > 0 && (
                 <p className="border-l-4 border-yellow-arcade bg-surface-1 p-4 text-yellow-arcade">
@@ -122,9 +196,20 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 </div>
             </fieldset>
             <div className="flex flex-wrap gap-3">
-                <Button type="submit" disabled={isSubmitting || retryIn > 0}>Save changes</Button>
+                <Button type="submit" disabled={isSubmitting || retryIn > 0}>{isDraft ? "Save draft" : "Save changes"}</Button>
                 <Button variant="outline" asChild><Link href={detailPath}>Cancel</Link></Button>
             </div>
+            {saved && !isDirty && <p role="status" className="text-sm font-semibold">Draft saved.</p>}
         </form>
+    );
+    if (!isDraft) return form;
+
+    return (
+        <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
+            {form}
+            <QuestionList testId={id} questions={questions} onChange={changeQuestion} stageChanges
+                          disabled={isSubmitting} onStatementDirtyChange={setStatementDirty}
+                          isIncomplete={question => question.options.length < 2 || !question.answerId}/>
+        </EditorTabs>
     );
 }

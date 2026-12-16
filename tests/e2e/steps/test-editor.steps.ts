@@ -157,3 +157,7 @@ Then('the login is shown for the answer key editor', async function () {
     url.pathname === '/login' && url.searchParams.get('returnTo') === this.answerKeyEditorPath);
   await expect(this.page.getByLabel('Username', { exact: true })).toBeVisible();
 });
+
+Then('question {int} is highlighted as incomplete', async function (position: number) {
+  await expect(row(this.page, position).getByText('Incomplete question', { exact: true })).toBeVisible();
+});

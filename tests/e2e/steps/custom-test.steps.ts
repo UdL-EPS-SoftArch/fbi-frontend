@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import type { APIRequestContext, Page } from 'playwright';
+import type { APIRequestContext, Dialog, Page } from 'playwright';
 import { createAdminResource, createCustomTest, createStudentAttempt, studentApiRequest } from '../support/admin-api.mjs';
 
 const APP = 'http://localhost:3000';
@@ -136,4 +136,73 @@ Then('the publication checklist shows {string} and links to the Title field', as
 
 Then('the custom test editor shows the original title', async function () {
   await expect(editor(this.page).getByLabel('Title', { exact: true })).toHaveValue(this.customTestFixture.title);
+});
+
+When('I enter the draft description {string}', async function (description: string) {
+  const field = editor(this.page).getByLabel('Description', { exact: true });
+  await field.click();
+  await field.fill(description);
+});
+
+Then('the draft description is {string}', async function (description: string) {
+  await expect(editor(this.page).getByLabel('Description', { exact: true })).toHaveValue(description);
+});
+
+Then('I see the draft save confirmation', async function () {
+  await expect(editor(this.page).getByRole('status')).toHaveText('Draft saved.');
+});
+
+When('I reopen my draft from My tests', async function () {
+  const card = this.page.getByRole('listitem').filter({
+    has: this.page.getByRole('heading', { name: this.customTestFixture.title, exact: true }),
+  });
+  await expect(card.getByRole('status')).toHaveText('Draft');
+  await card.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(editor(this.page)).toBeVisible();
+});
+
+async function dismissBeforeUnload(page: Page, navigate: () => Promise<unknown>) {
+  const dialog = page.waitForEvent('dialog', { timeout: 5_000 }).then(async (event: Dialog) => {
+    await event.dismiss();
+    expect(event.type()).toBe('beforeunload');
+  });
+  await Promise.all([dialog, navigate()]);
+  await expect(editor(page)).toBeVisible();
+}
+
+Then('the browser warns me before reloading the draft', async function () {
+  await dismissBeforeUnload(this.page, () => this.page.evaluate(() => {
+    window.setTimeout(() => window.location.reload(), 0);
+  }));
+});
+
+Then('the browser warns me before going back', async function () {
+  await dismissBeforeUnload(this.page, () => this.page.evaluate(() => {
+    window.setTimeout(() => window.history.back(), 0);
+  }));
+});
+
+Then('the browser warns me before leaving for My tests', async function () {
+  const link = this.page.getByRole('navigation', { name: 'Main', exact: true })
+    .getByRole('link', { name: 'My tests', exact: true });
+  await dismissBeforeUnload(this.page, () => link.click({ noWaitAfter: true }));
+});
+
+When('I sign out of the draft editing session', async function () {
+  const menu = this.page.getByRole('button', { name: 'Open menu', exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await this.page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await expect(this.page).toHaveURL(`${APP}/`);
+});
+
+Then('the My tests page opens', async function () {
+  await expect(this.page).toHaveURL(`${APP}/my-tests`);
+  await expect(this.page.getByRole('heading', { name: 'My tests', exact: true })).toBeVisible();
+});
+
+Then('the custom test editor shows the updated title, description and subject', async function () {
+  const form = editor(this.page);
+  await expect(form.getByLabel('Title', { exact: true })).toHaveValue(updatedTitle);
+  await expect(form.getByLabel('Description', { exact: true })).toHaveValue(updatedDescription);
+  await expect(form.getByLabel('Subject', { exact: true })).toHaveValue(this.customTestFixture.newSubject.uri);
 });

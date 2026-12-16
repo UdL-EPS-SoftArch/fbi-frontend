@@ -9,10 +9,10 @@ Feature: Edit my custom test
     And I edit the custom test
     Then the custom test editor fits on the screen without an attempts warning
     When I change the custom test's title, description and subject
-    And I click the button "Save changes"
-    Then the custom test detail shows the updated title, description and subject
+    And I click the button "Save draft"
+    Then I see the draft save confirmation
     When I reload the page
-    Then the custom test detail shows the updated title, description and subject
+    Then the custom test editor shows the updated title, description and subject
 
     Examples:
       | screen  |

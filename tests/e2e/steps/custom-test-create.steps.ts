@@ -94,12 +94,14 @@ Then('the custom test is saved as a private draft by {string}', async function (
 
   const response = await request.response();
   expect(response?.status()).toBe(201);
-  const created = await response!.json();
-  expect(created.uri).toMatch(/^\/tests\/\d+$/);
-  this.newCustomTestUri = created.uri;
+  const location = await response?.headerValue('location');
+  expect(location).toBeTruthy();
+  const uri = new URL(location!, API).pathname;
+  expect(uri).toMatch(/^\/tests\/\d+$/);
+  this.newCustomTestUri = uri;
 
   const requestAsAuthor = username === 'admin' ? adminApiRequest : studentApiRequest;
-  const saved = await (await requestAsAuthor(this.page.request, created.uri)).json();
+  const saved = await (await requestAsAuthor(this.page.request, uri)).json();
   expect(saved).toMatchObject(draft);
   expect(saved.description ?? '').toBe(this.newCustomTestDetails?.description ?? '');
   expect(saved.difficulty).toBe(this.newCustomTestDetails?.difficulty ?? null);

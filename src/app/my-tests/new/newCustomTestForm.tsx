@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ApiError, toApiError } from "@/api/apiError";
@@ -30,7 +29,6 @@ const selectClass = "min-h-11 w-full min-w-0 border border-input bg-card px-3 te
 const maxDescriptionLength = 500;
 
 export function NewCustomTestForm({ subjects }: { subjects: { name: string; uri: string }[] }) {
-    const router = useRouter();
     const redirectOnError = useApiErrorRedirect();
     const [error, setApiError] = useState<ApiError | null>(null);
     const posting = useRef(false);
@@ -56,7 +54,7 @@ export function NewCustomTestForm({ subjects }: { subjects: { name: string; uri:
             });
             const id = (test.link("self")?.href ?? test.uri)?.match(/\/tests\/(\d+)\/?$/)?.[1];
             if (!id) throw new ApiError({ status: 502, code: "INVALID_TEST_LINK" });
-            router.push(`/my-tests/${id}/edit`);
+            window.location.assign(new URL(`/my-tests/${id}/edit`, window.location.origin));
         } catch (failure) {
             posting.current = false;
             const apiError = toApiError(failure);

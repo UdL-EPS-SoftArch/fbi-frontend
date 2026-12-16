@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@/app/components/authentication";
+import { canLeaveForLogout } from "@/lib/useUnsavedDraftWarning";
 import { clearCredentials } from "@/lib/credentials";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AvatarSprite } from "@/components/sprites/avatarSprite";
@@ -12,6 +13,7 @@ export default function Loginbar() {
     const {user, loading} = useAuth();
 
     function logout() {
+        if (!canLeaveForLogout()) return;
         clearCredentials();
         // A full page load, so that nothing of the session survives in memory
         // (React state or pages kept by the router).
