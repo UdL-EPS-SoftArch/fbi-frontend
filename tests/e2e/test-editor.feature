@@ -1,10 +1,30 @@
 @test-editor
 Feature: Manage test questions
 
-  Scenario Outline: An author adds, edits and deletes questions
-    Given I use a <screen> screen
-    And I am logged in as <actor>
-    And I open the <kind> test editor with two questions
+  Scenario: An author adds, edits and deletes draft questions
+    Given I use a phone screen
+    And I am logged in as a student
+    And I open the custom test editor with two questions
+    When I click the button "Add question"
+    And I save the question statement "Third question"
+    Then question 3 is "Third question" and scores 1
+    When I edit question 3
+    And I save the question statement "Updated question"
+    And I delete question 2
+    And I click the button "Delete question"
+    Then question 2 is "Updated question" and scores 1
+    And the question list fits on the screen
+    When I click the button "Save draft"
+    Then I see the draft save confirmation
+    When I reload the page
+    Then question 1 is "First question" and scores 1
+    And question 2 is "Updated question" and scores 1
+    And the editor has 2 questions
+
+  Scenario: An administrator adds, edits and deletes official questions
+    Given I use a desktop screen
+    And I am logged in as an administrator
+    And I open the official test editor with two questions
     When I click the button "Add question"
     And I save the question statement "Third question"
     Then question 3 is "Third question" and scores 1
@@ -18,11 +38,6 @@ Feature: Manage test questions
     Then question 1 is "First question" and scores 1
     And question 2 is "Updated question" and scores 1
     And the editor has 2 questions
-
-    Examples:
-      | actor             | kind     | screen  |
-      | a student         | custom   | phone   |
-      | an administrator  | official | desktop |
 
   Scenario: Blank statements are rejected in both forms
     Given I am logged in as a student
