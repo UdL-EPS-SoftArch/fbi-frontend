@@ -60,6 +60,19 @@ export class TestAttemptService extends HalService<TestAttempt> {
         return false;
     }
 
+    /**
+     * The submitted attempts of a student on one test. Only for students: `findByTest` gives a student
+     * their own attempts, but administrators everyone's.
+     */
+    async getMySubmittedAttemptsOnTest(testUri: string): Promise<TestAttempt[]> {
+        const submitted: TestAttempt[] = [];
+        const load = (page: number) => this.search("findByTest", { test: testUri }, { page, size: 100, sort: ["id,asc"] });
+        for await (const attempts of readPages(load)) {
+            submitted.push(...attempts.filter(attempt => attempt.status === "SUBMITTED"));
+        }
+        return submitted;
+    }
+
     async countSubmittedRegularAttempts(testUri: string): Promise<number> {
         let count = 0;
         const load = (page: number) => this.search("findByTest", { test: testUri }, { page, size: 100, sort: ["id,asc"] });

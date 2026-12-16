@@ -8,9 +8,18 @@ import { StatusPage } from "@/app/components/statusPage";
 import { Button } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
+import { cn } from "@/lib/utils";
 import { loadOnServer } from "@/lib/loadOnServer";
-import { badgesEarnedBy, toAttemptResultView, type AttemptResultView, type ResultStanding } from "@/lib/mappers/results";
+import {
+    badgesEarnedBy,
+    comparePersonalBest,
+    toAttemptResultView,
+    type AttemptResultView,
+    type PersonalBestComparison,
+    type ResultStanding,
+} from "@/lib/mappers/results";
 import { idOf } from "@/lib/mappers/takeTest";
+import { isAdmin } from "@/lib/roles";
 import type { User } from "@/types/user";
 
 type Loaded =
@@ -50,11 +59,15 @@ async function loadResult(id: string, user: User): Promise<Loaded> {
         test ? loadVisible(() => new TestService(serverAuthProvider).getTestSubject(test)) : null,
         attempts.getTestAttemptUser(attempt),
     ]);
-    // Badges are the current user's: only shown on their own attempt.
-    const badges = owner.uri === user.uri
-        ? badgesEarnedBy(attempt, (await new UserBadgeService(serverAuthProvider).getMyBadges({ size: 100 })).items)
-        : [];
-    return { kind: "result", view: toAttemptResultView(attempt, test, subject?.uri ?? null, badges) };
+    // Badges and the personal best are the current user's: only shown on their own attempt.
+    const own = owner.uri === user.uri;
+    const [badges, earlier] = await Promise.all([
+        own ? new UserBadgeService(serverAuthProvider).getMyBadges({ size: 100 }).then(page => badgesEarnedBy(attempt, page.items)) : [],
+        // Administrators' attempts are validation runs, never retakes.
+        own && test?.uri && !isAdmin(user) ? attempts.getMySubmittedAttemptsOnTest(test.uri) : [],
+    ]);
+    const personalBest = comparePersonalBest(attempt, earlier);
+    return { kind: "result", view: toAttemptResultView(attempt, test, subject?.uri ?? null, badges, personalBest) };
 }
 
 /** Results summary of a submitted attempt (FE-EST-03), as stored by the server. */
@@ -103,6 +116,11 @@ function Results({ view }: { view: AttemptResultView }) {
                     <Count label="Incorrect" value={view.incorrect} className="text-danger-text"/>
                     <Count label="Unanswered" value={view.unanswered} className="text-text-2"/>
                 </dl>
+                {view.personalBest && (
+                    <p className={cn("text-xl", view.personalBest.kind === "improved" && "text-green-arcade")}>
+                        {personalBestText(view.personalBest, view.maxScore)}
+                    </p>
+                )}
                 {view.standing && <p className="text-xl">{STANDING[view.standing]}</p>}
             </section>
 
@@ -133,6 +151,13 @@ function Results({ view }: { view: AttemptResultView }) {
             </nav>
         </main>
     );
+}
+
+function personalBestText({ kind, previousBest }: PersonalBestComparison, maxScore: number): string {
+    const best = `${previousBest} / ${maxScore}`;
+    if (kind === "improved") return `New personal best! Your previous best was ${best}.`;
+    if (kind === "same") return `Same as your best (${best}).`;
+    return `Below your best (${best}).`;
 }
 
 function Count({ label, value, className }: { label: string; value: number; className: string }) {
