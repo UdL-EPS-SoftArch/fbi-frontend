@@ -14,6 +14,7 @@ import { serverAuthProvider } from "@/lib/authProvider";
 import { getOptionalUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
 import { toTestDetailView, type TestDetailView } from "@/lib/mappers/public";
+import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Test, TestDifficulty, TestType } from "@/types/test";
 import type { User } from "@/types/user";
@@ -23,6 +24,8 @@ export const metadata: Metadata = { title: "Test" };
 /** What the logged-in user has done on this test (submitted attempts only for the best score). */
 type MyProgressView = {
     inProgress: boolean;
+    /** A new attempt would be a retake (FE-EST-49); administrators only run validations. */
+    retake: boolean;
     attemptCount: number;
     bestScore: number | null;
     maxScore: number;
@@ -93,6 +96,7 @@ async function loadTest(
         progress: canLoadProgress
             ? {
                 inProgress,
+                retake: !isAdmin(user) && (progress?.attemptCount ?? 0) > 0,
                 attemptCount: progress?.attemptCount ?? 0,
                 bestScore: progress?.bestScore ?? null,
                 maxScore: test.maxScore ?? 0,
@@ -163,7 +167,7 @@ function Actions({
                                 "w-fit"
                             )}
                         >
-                            {progress.inProgress ? "Continue" : "Start"}
+                            {progress.inProgress ? "Continue" : progress.retake ? "Retake" : "Start"}
                         </Link>
                     ) : (
                         <AccountRequiredDialog

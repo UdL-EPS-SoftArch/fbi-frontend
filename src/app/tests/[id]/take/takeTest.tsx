@@ -5,29 +5,43 @@ import { useRouter } from "next/navigation";
 import { ApiError } from "@/api/apiError";
 import { EmptyState } from "@/components/common/emptyState";
 import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
 import { QuestionForm, TakeLayout } from "@/components/test-taking";
-import type { TakeAttemptView, TakeTestView } from "@/lib/mappers/takeTest";
+import type { RetakeView, TakeAttemptView, TakeTestView } from "@/lib/mappers/takeTest";
 import { cn } from "@/lib/utils";
 import { saveAnswer, startAttempt, submitAttempt } from "./actions";
 
 type SaveState = { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
 
-type Props = { testId: string; test: TakeTestView; attempt: TakeAttemptView | null };
+type Props = { testId: string; test: TakeTestView; attempt: TakeAttemptView | null; retake: RetakeView | null };
 
-export function TakeTest({ testId, test, attempt }: Props) {
+export function TakeTest({ testId, test, attempt, retake }: Props) {
     return (
         <TakeLayout test={test}>
             {test.questions.length === 0
                 ? <EmptyState title="This test has no questions"/>
                 : attempt
                     ? <Attempt test={test} attempt={attempt}/>
-                    : <StartPanel testId={testId} questionCount={test.questions.length}/>}
+                    : <StartPanel testId={testId} questionCount={test.questions.length} retake={retake}/>}
         </TakeLayout>
     );
 }
 
 /** Shown until an attempt exists: opening the page never creates one, the button does. */
-function StartPanel({ testId, questionCount }: { testId: string; questionCount: number }) {
+function StartPanel({ testId, questionCount, retake }: {
+    testId: string;
+    questionCount: number;
+    retake: RetakeView | null;
+}) {
     const router = useRouter();
     const [pending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
@@ -44,11 +58,47 @@ function StartPanel({ testId, questionCount }: { testId: string; questionCount: 
     return (
         <section aria-label="Start the test" className="px-dim flex flex-col gap-4 bg-surface-1 p-5">
             <p>{questionCount} questions. Your answers are saved as you go.</p>
-            <Button variant="highlight" size="lg" className="w-fit" onClick={start} disabled={pending}>
-                {pending ? "Starting…" : "Start"}
-            </Button>
+            {retake?.official ? (
+                <OfficialRetakeDialog retake={retake} pending={pending} onStart={start}/>
+            ) : (
+                <Button variant="highlight" size="lg" className="w-fit" onClick={start} disabled={pending}>
+                    {pending ? "Starting…" : retake ? "Retake" : "Start"}
+                </Button>
+            )}
             {error && <p role="alert" className="text-danger-text">{error}</p>}
         </section>
+    );
+}
+
+/** A retake of an official test is practice: say so before it starts (FE-EST-49, fbi-API#211). */
+function OfficialRetakeDialog({ retake, pending, onStart }: { retake: RetakeView; pending: boolean; onStart: () => void }) {
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button variant="highlight" size="lg" className="w-fit" disabled={pending}>
+                    {pending ? "Starting…" : "Retake"}
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>This retake is practice</DialogTitle>
+                    <DialogDescription>
+                        Only your first attempt counts for the leaderboard.{" "}
+                        {retake.leaderboardScore === null
+                            ? "A retake never changes your leaderboard score."
+                            : `Your leaderboard score stays at ${retake.leaderboardScore} / ${retake.maxScore}, the score of your first attempt.`}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter className="gap-4 sm:gap-4">
+                    <DialogClose asChild>
+                        <Button variant="primary" onClick={onStart}>Start retake</Button>
+                    </DialogClose>
+                    <DialogClose asChild>
+                        <Button variant="secondary">Cancel</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
