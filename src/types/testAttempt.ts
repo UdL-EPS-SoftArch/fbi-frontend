@@ -43,3 +43,20 @@ export interface TestProgress {
     leaderboardScore: number | null;
     competitive: boolean;
 }
+
+/** A row of `/testAttempts/search/myHistory?projection=testHistory` (US-EST-24): the user's submitted attempts. */
+export interface TestHistoryEntity {
+    submittedAt?: string;
+    subjectName?: string;
+    testTitle?: string;
+    /** A custom test or an official retake (US-EST-49). */
+    practice: boolean;
+    score?: number;
+    correctCount?: number;
+    incorrectCount?: number;
+    /** The test is withdrawn now: the attempt doesn't count. */
+    withdrawn: boolean;
+    countsForLeaderboard: boolean;
+}
+
+export type TestHistory = TestHistoryEntity & Resource;
