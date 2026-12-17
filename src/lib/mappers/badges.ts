@@ -6,6 +6,10 @@ import { imageUrl } from "./public";
 /** What the badges page shows: only the fields it needs (FE-SEC-01). */
 export type EarnedBadgeView = {
     key: string;
+    /** The id of the earned badge (not of the badge itself), to change its visibility. */
+    userBadgeId: string;
+    /** Whether it appears on the public profile: new badges are visible (FE-EST-41). */
+    visible: boolean;
     name: string;
     description: string;
     iconUrl: string | null;
@@ -17,6 +21,9 @@ export type EarnedBadgeView = {
 export function toEarnedBadgeView(badge: MyBadge): EarnedBadgeView {
     return {
         key: badge.link("self").href,
+        // The self link may be absolute and templated (`{?projection}`).
+        userBadgeId: badge.link("self").href.match(/\/userBadges\/(\d+)/)?.[1] ?? "",
+        visible: badge.isVisible !== false,
         name: badge.name,
         description: badge.description ?? "",
         iconUrl: imageUrl(badge.iconUrl),
