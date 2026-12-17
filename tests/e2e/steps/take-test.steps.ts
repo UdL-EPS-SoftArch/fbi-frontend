@@ -228,3 +228,12 @@ Then('I should see that I earned the new badge', async function () {
 Then(/^I should see the links "([^"]*)", "([^"]*)" and "([^"]*)"$/, async function (first: string, second: string, third: string) {
   for (const name of [first, second, third]) await expect(this.page.getByRole('link', { name, exact: true })).toBeVisible();
 });
+
+When('I reopen the test to take', async function () {
+  await this.page.goto(`${APP}${this.takeTest}/take`);
+});
+
+Then('I see {string} as question {int} of {int}', async function (statement: string, position: number, total: number) {
+  await expect(this.page.getByRole('heading', { name: `Question ${position} of ${total}`, exact: true })).toBeVisible();
+  await expect(this.page.getByText(statement, { exact: true })).toBeVisible();
+});
