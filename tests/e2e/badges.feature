@@ -22,7 +22,7 @@ Feature: My badges
     Given I am logged in as an administrator
     When I visit "/me/badges"
     Then I should see the empty state "No badges yet"
-    And the empty state should link to "Browse tests" at "/tests"
+    And the empty state should link to "See all badges" at "/me/badges/all"
 
   Scenario: The badges page fits on a phone
     Given the student has earned a new badge
