@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { ConfirmDialog } from "@/components/common/confirmDialog";
+import { isValidScore, MaximumScore, MAX_SCORE } from "@/components/test-editor/questionScore";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
@@ -24,17 +25,20 @@ type Props<Q extends QuestionRow> = {
     questions: Q[];
     onChange: (change: QuestionChange) => void;
     disabled?: boolean;
-    renderGrading?: (question: Q, disabled: boolean) => ReactNode;
+    scoreValue?: (question: Q) => number;
+    renderGrading?: (question: Q, disabled: boolean, index: number) => ReactNode;
     renderOptions?: (question: Q, disabled: boolean) => ReactNode;
     isIncomplete?: (question: Q) => boolean;
     stageChanges?: boolean;
+    canAddQuestion?: () => boolean;
     onStatementDirtyChange?: (dirty: boolean) => void;
 };
 
 type StatementEditor = { kind: "add" } | { kind: "edit"; question: QuestionRow; etag?: string };
 
 export function QuestionList<Q extends QuestionRow>({
-    testId, questions, onChange, disabled, renderGrading, renderOptions, isIncomplete, stageChanges, onStatementDirtyChange,
+    testId, questions, onChange, disabled, scoreValue, renderGrading, renderOptions, isIncomplete, stageChanges,
+    canAddQuestion, onStatementDirtyChange,
 }: Props<Q>) {
     const fieldId = useId();
     const [editor, setEditor] = useState<StatementEditor | null>(null);
@@ -118,6 +122,9 @@ export function QuestionList<Q extends QuestionRow>({
             return;
         }
         return run(async () => {
+            if (editor.kind === "add" && canAddQuestion?.() === false) {
+                throw new ApiError({ status: 400, message: `Reduce the maximum score below ${MAX_SCORE.toLocaleString("en-US")} before adding a question.` });
+            }
             const service = new QuestionService(clientAuthProvider());
             const updated = editor.kind === "add"
                 ? await service.createQuestion({ test: `/tests/${testId}`, questionText })
@@ -143,6 +150,7 @@ export function QuestionList<Q extends QuestionRow>({
 
     const blocked = disabled || busy || conflict;
     const message = errors.statement?.message;
+    const rows = questions.map(question => ({ question, score: scoreValue ? scoreValue(question) : question.score }));
     return (
         <section aria-label="Questions" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -150,19 +158,20 @@ export function QuestionList<Q extends QuestionRow>({
                 <Button ref={addTrigger} type="button" disabled={blocked}
                         onClick={event => startAdd(event.currentTarget)}>Add question</Button>
             </div>
+            <MaximumScore scores={rows.map(({ question, score }) => question.annulled && isValidScore(score) ? 0 : score)}/>
             {questions.length === 0 && <p>This test has no questions yet.</p>}
             {questions.length > 0 && (
                 <ol className="grid min-w-0 list-none gap-4" role="list">
-                    {questions.map((question, index) => {
+                    {rows.map(({ question, score }, index) => {
                         const incomplete = isIncomplete?.(question);
                         return (
                             <li key={question.id} className={`grid min-w-0 gap-3 border-2 bg-card p-4 ${incomplete ? "border-yellow-arcade" : "border-edge"}`}>
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <p className="font-semibold">Question {index + 1}</p>
-                                    <p className="text-sm">Score: {question.score}</p>
+                                    {score === 0 && <p className="text-sm font-semibold">Not scored</p>}
                                 </div>
                                 {incomplete && <p className="text-sm font-semibold text-yellow-arcade">Incomplete question</p>}
-                                {renderGrading ? renderGrading(question, blocked) : <p className="break-words">{question.text}</p>}
+                                {renderGrading ? renderGrading(question, blocked, index) : <p className="break-words">{question.text}</p>}
                                 {renderOptions?.(question, blocked)}
                                 <div className="flex flex-wrap gap-2">
                                     <Button type="button" variant="outline" disabled={blocked}
