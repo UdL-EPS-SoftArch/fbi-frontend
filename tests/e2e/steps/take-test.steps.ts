@@ -255,3 +255,9 @@ When(/^I answer "([^"]*)" and submit the test$/, async function (option: string)
   await this.page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(this.page).toHaveURL(/\/attempts\/\d+$/);
 });
+
+// Continue an unfinished attempt (FE-EST-45)
+
+Then(/^the "([^"]*)" link should open the take page of the test$/, async function (name: string) {
+  await expect(this.page.getByRole('link', { name, exact: true })).toHaveAttribute('href', `${this.takeTest}/take`);
+});
