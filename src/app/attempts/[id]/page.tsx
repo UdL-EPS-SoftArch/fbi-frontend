@@ -25,7 +25,7 @@ import type { User } from "@/types/user";
 type Loaded =
     | { kind: "result"; view: AttemptResultView }
     | { kind: "in-progress"; takeHref: string | null }
-    | { kind: "not-submitted" };
+    | { kind: "abandoned"; testHref: string | null };
 
 const STANDING: Record<Exclude<ResultStanding, null>, string> = {
     counts: "Counts for the leaderboard",
@@ -53,7 +53,8 @@ async function loadResult(id: string, user: User): Promise<Loaded> {
     if (attempt.status === "IN_PROGRESS") {
         return { kind: "in-progress", takeHref: test ? `/tests/${idOf(test.uri)}/take` : null };
     }
-    if (attempt.status !== "SUBMITTED") return { kind: "not-submitted" };
+    // Abandoned (Context 2.4.3): never graded, and it can't be continued (FE-EST-45).
+    if (attempt.status !== "SUBMITTED") return { kind: "abandoned", testHref: test ? `/tests/${idOf(test.uri)}` : null };
 
     const [subject, owner] = await Promise.all([
         test ? loadVisible(() => new TestService(serverAuthProvider).getTestSubject(test)) : null,
@@ -87,8 +88,19 @@ export default async function AttemptResultsPage({ params }: { params: Promise<{
         if (data.takeHref) redirect(data.takeHref);
         return <StatusPage title="Not submitted yet" message="This attempt has not been submitted."/>;
     }
-    if (data.kind === "not-submitted") {
-        return <StatusPage title="No results" message="This attempt was not submitted, so it has no results."/>;
+    if (data.kind === "abandoned") {
+        return (
+            <StatusPage
+                title="Abandoned – not graded"
+                message="This attempt was not submitted, so it has no score. It can't be continued."
+            >
+                {data.testHref && (
+                    <Link href={data.testHref} className="text-cyan-arcade underline underline-offset-4">
+                        Back to the test
+                    </Link>
+                )}
+            </StatusPage>
+        );
     }
     return <Results view={data.view}/>;
 }
