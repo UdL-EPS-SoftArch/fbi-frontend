@@ -376,5 +376,5 @@ Feature: Manage test questions
     And I save the official test edits
     Then I should see "Changes saved."
     When I am logged in as a student
-    And I reopen the test to take
+    And I open the take page of the test
     Then I see "Which planet is closest to the Sun?" as question 1 of 5

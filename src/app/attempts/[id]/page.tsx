@@ -8,15 +8,24 @@ import { StatusPage } from "@/app/components/statusPage";
 import { Button } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
+import { cn } from "@/lib/utils";
 import { loadOnServer } from "@/lib/loadOnServer";
-import { badgesEarnedBy, toAttemptResultView, type AttemptResultView, type ResultStanding } from "@/lib/mappers/results";
+import {
+    badgesEarnedBy,
+    comparePersonalBest,
+    toAttemptResultView,
+    type AttemptResultView,
+    type PersonalBestComparison,
+    type ResultStanding,
+} from "@/lib/mappers/results";
 import { idOf } from "@/lib/mappers/takeTest";
+import { isAdmin } from "@/lib/roles";
 import type { User } from "@/types/user";
 
 type Loaded =
     | { kind: "result"; view: AttemptResultView }
     | { kind: "in-progress"; takeHref: string | null }
-    | { kind: "not-submitted" };
+    | { kind: "abandoned"; testHref: string | null };
 
 const STANDING: Record<Exclude<ResultStanding, null>, string> = {
     counts: "Counts for the leaderboard",
@@ -44,17 +53,22 @@ async function loadResult(id: string, user: User): Promise<Loaded> {
     if (attempt.status === "IN_PROGRESS") {
         return { kind: "in-progress", takeHref: test ? `/tests/${idOf(test.uri)}/take` : null };
     }
-    if (attempt.status !== "SUBMITTED") return { kind: "not-submitted" };
+    // Abandoned (Context 2.4.3): never graded, and it can't be continued (FE-EST-45).
+    if (attempt.status !== "SUBMITTED") return { kind: "abandoned", testHref: test ? `/tests/${idOf(test.uri)}` : null };
 
     const [subject, owner] = await Promise.all([
         test ? loadVisible(() => new TestService(serverAuthProvider).getTestSubject(test)) : null,
         attempts.getTestAttemptUser(attempt),
     ]);
-    // Badges are the current user's: only shown on their own attempt.
-    const badges = owner.uri === user.uri
-        ? badgesEarnedBy(attempt, (await new UserBadgeService(serverAuthProvider).getMyBadges({ size: 100 })).items)
-        : [];
-    return { kind: "result", view: toAttemptResultView(attempt, test, subject?.uri ?? null, badges) };
+    // Badges and the personal best are the current user's: only shown on their own attempt.
+    const own = owner.uri === user.uri;
+    const [badges, earlier] = await Promise.all([
+        own ? new UserBadgeService(serverAuthProvider).getMyBadges({ size: 100 }).then(page => badgesEarnedBy(attempt, page.items)) : [],
+        // Administrators' attempts are validation runs, never retakes.
+        own && test?.uri && !isAdmin(user) ? attempts.getMySubmittedAttemptsOnTest(test.uri) : [],
+    ]);
+    const personalBest = comparePersonalBest(attempt, earlier);
+    return { kind: "result", view: toAttemptResultView(attempt, test, subject?.uri ?? null, badges, personalBest) };
 }
 
 /** Results summary of a submitted attempt (FE-EST-03), as stored by the server. */
@@ -74,8 +88,19 @@ export default async function AttemptResultsPage({ params }: { params: Promise<{
         if (data.takeHref) redirect(data.takeHref);
         return <StatusPage title="Not submitted yet" message="This attempt has not been submitted."/>;
     }
-    if (data.kind === "not-submitted") {
-        return <StatusPage title="No results" message="This attempt was not submitted, so it has no results."/>;
+    if (data.kind === "abandoned") {
+        return (
+            <StatusPage
+                title="Abandoned – not graded"
+                message="This attempt was not submitted, so it has no score. It can't be continued."
+            >
+                {data.testHref && (
+                    <Link href={data.testHref} className="text-cyan-arcade underline underline-offset-4">
+                        Back to the test
+                    </Link>
+                )}
+            </StatusPage>
+        );
     }
     return <Results view={data.view}/>;
 }
@@ -103,6 +128,11 @@ function Results({ view }: { view: AttemptResultView }) {
                     <Count label="Incorrect" value={view.incorrect} className="text-danger-text"/>
                     <Count label="Unanswered" value={view.unanswered} className="text-text-2"/>
                 </dl>
+                {view.personalBest && (
+                    <p className={cn("text-xl", view.personalBest.kind === "improved" && "text-green-arcade")}>
+                        {personalBestText(view.personalBest, view.maxScore)}
+                    </p>
+                )}
                 {view.standing && <p className="text-xl">{STANDING[view.standing]}</p>}
             </section>
 
@@ -133,6 +163,13 @@ function Results({ view }: { view: AttemptResultView }) {
             </nav>
         </main>
     );
+}
+
+function personalBestText({ kind, previousBest }: PersonalBestComparison, maxScore: number): string {
+    const best = `${previousBest} / ${maxScore}`;
+    if (kind === "improved") return `New personal best! Your previous best was ${best}.`;
+    if (kind === "same") return `Same as your best (${best}).`;
+    return `Below your best (${best}).`;
 }
 
 function Count({ label, value, className }: { label: string; value: number; className: string }) {

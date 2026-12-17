@@ -8,13 +8,26 @@ import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
 import { loadTakeTestView } from "@/lib/loadTakeTestView";
-import { idOf, type TakeAttemptView, type TakeTestView } from "@/lib/mappers/takeTest";
+import { idOf, type RetakeView, type TakeAttemptView, type TakeTestView } from "@/lib/mappers/takeTest";
+import { isAdmin } from "@/lib/roles";
 import type { Test } from "@/types/test";
 import type { TestAttempt } from "@/types/testAttempt";
 import type { User } from "@/types/user";
 import { TakeTest } from "./takeTest";
 
-type TakePageView = { test: TakeTestView; attempt: TakeAttemptView | null };
+type TakePageView = { test: TakeTestView; attempt: TakeAttemptView | null; retake: RetakeView | null };
+
+/** Whether a new attempt would be a retake. Administrators only run validations, never retakes. */
+async function loadRetake(test: Test, testUri: string, user: User): Promise<RetakeView | null> {
+    if (isAdmin(user)) return null;
+    const progress = await new TestAttemptService(serverAuthProvider).getMyProgressOnTest(testUri);
+    if (!progress || progress.attemptCount === 0) return null;
+    return {
+        official: test.testType === "OFFICIAL",
+        leaderboardScore: progress.leaderboardScore,
+        maxScore: test.maxScore ?? 0,
+    };
+}
 
 /** The stored answers of the attempt, by question id (a question has at most one answer). */
 async function loadAnswers(attempt: TestAttempt): Promise<TakeAttemptView["answers"]> {
@@ -49,9 +62,10 @@ async function loadTakeTest(id: string, user: User): Promise<TakePageView | null
     // A new attempt needs a published test; one already in progress can always be finished.
     if (!attempt && test.status !== "PUBLISHED") return null;
 
-    const [view, answers] = await Promise.all([
+    const [view, answers, retake] = await Promise.all([
         loadTakeTestView(test),
         attempt ? loadAnswers(attempt) : null,
+        attempt ? null : loadRetake(test, `/tests/${id}`, user),
     ]);
     if (attempt?.questionIds) {
         const byId = new Map(view.questions.map(question => [question.id, question]));
@@ -62,9 +76,11 @@ async function loadTakeTest(id: string, user: User): Promise<TakePageView | null
     }
     return {
         test: view,
+        retake,
         attempt: attempt && answers ? {
             id: idOf(attempt.uri),
             withdrawn: attempt.withdrawn === true || test.status === "WITHDRAWN",
+            validation: attempt.attemptType === "VALIDATION",
             answers,
         } : null,
     };
@@ -87,5 +103,5 @@ export default async function TakeTestPage({ params }: { params: Promise<{ id: s
     if (!result.data) {
         return <StatusPage title="Test not available" message="This test cannot be taken right now."/>;
     }
-    return <TakeTest testId={id} test={result.data.test} attempt={result.data.attempt}/>;
+    return <TakeTest testId={id} test={result.data.test} attempt={result.data.attempt} retake={result.data.retake}/>;
 }

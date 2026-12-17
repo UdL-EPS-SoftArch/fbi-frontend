@@ -18,11 +18,34 @@ export type AttemptResultView = {
     standing: ResultStanding;
     /** Badges earned by this submission. */
     badges: string[];
+    /** For a retake: how it compares with the best score of the earlier submissions (FE-EST-49). */
+    personalBest: PersonalBestComparison | null;
     /** Links; `null` when the page cannot offer them (e.g. the test is no longer visible). */
     leaderboardHref: string | null;
     reviewHref: string;
     retakeHref: string | null;
 };
+
+export type PersonalBestComparison = { kind: "improved" | "same" | "below"; previousBest: number };
+
+/**
+ * Compares a submitted attempt with the same user's earlier submitted attempts of the test.
+ * `earlier` may contain any attempts of the user on that test: only submitted regular ones before
+ * `attempt` are used. `null` when there is none (the attempt is not a retake).
+ */
+export function comparePersonalBest(attempt: TestAttempt, earlier: TestAttempt[]): PersonalBestComparison | null {
+    const submittedAt = attempt.submittedAt ? Date.parse(attempt.submittedAt) : NaN;
+    if (Number.isNaN(submittedAt) || attempt.attemptType !== "REGULAR") return null;
+    const scores = earlier
+        .filter(other => other.uri !== attempt.uri && other.status === "SUBMITTED" && other.attemptType === "REGULAR")
+        .filter(other => other.submittedAt !== undefined && Date.parse(other.submittedAt) < submittedAt)
+        .map(other => other.score ?? 0);
+    if (scores.length === 0) return null;
+    const previousBest = Math.max(...scores);
+    const score = attempt.score ?? 0;
+    const kind = score > previousBest ? "improved" : score === previousBest ? "same" : "below";
+    return { kind, previousBest };
+}
 
 /**
  * The backend does not say which submission awarded a badge, only when (`earnedAt`). Badges are
@@ -55,6 +78,7 @@ export function toAttemptResultView(
     test: Test | null,
     subjectUri: string | null,
     badges: string[],
+    personalBest: PersonalBestComparison | null = null,
 ): AttemptResultView {
     const attemptId = idOf(attempt.uri);
     const official = test?.testType === "OFFICIAL";
@@ -69,6 +93,7 @@ export function toAttemptResultView(
         unanswered: attempt.unansweredCount ?? 0,
         standing: standingOf(attempt, test),
         badges,
+        personalBest,
         leaderboardHref: competitive && subjectUri ? `/subjects/${idOf(subjectUri)}/leaderboard` : null,
         reviewHref: `/attempts/${attemptId}/review`,
         retakeHref: test ? `/tests/${idOf(test.uri)}/take` : null,

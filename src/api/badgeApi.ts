@@ -1,5 +1,5 @@
 import type { AuthProvider } from "@/lib/authProvider";
-import type { Badge, BadgeEntity } from "@/types/badge";
+import type { Badge, BadgeEntity, BadgeProgress } from "@/types/badge";
 import type { PageParams, PageResult } from "@/types/page";
 import { HalService } from "./halService";
 
@@ -22,7 +22,11 @@ export class BadgeService extends HalService<Badge> {
 
     // Backend searches
     getBadgesByName(name: string): Promise<PageResult<Badge>> { return this.search("findByName", { name }); }
-    getBadgesByActive(isActive: boolean): Promise<PageResult<Badge>> {
-        return this.search("findByIsActive", { isActive: String(isActive) });
+    getBadgesByActive(isActive: boolean, params?: PageParams): Promise<PageResult<Badge>> {
+        return this.search("findByIsActive", { isActive: String(isActive) }, params);
+    }
+    /** Students only: each badge with whether it is earned and, if not, how far along the student is. */
+    async getMyProgress(): Promise<BadgeProgress[]> {
+        return (await this.search<BadgeProgress>("myProgress", {})).items;
     }
 }
