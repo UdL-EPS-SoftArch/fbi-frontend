@@ -41,8 +41,10 @@ Then('the custom test subject selector only offers active subjects', async funct
 When('I enter a custom test title and select the active subject', async function () {
   this.newCustomTestTitle = `SQL practice ${randomUUID()}`;
   this.customTestCreateRequests = [];
+  const endpoint = new URL('/tests', API);
   this.page.on('request', (request: Request) => {
-    if (request.method() === 'POST' && request.url() === `${API}/tests`) {
+    const url = new URL(request.url());
+    if (request.method() === 'POST' && url.port === endpoint.port && url.pathname === endpoint.pathname) {
       this.customTestCreateRequests.push(request);
     }
   });

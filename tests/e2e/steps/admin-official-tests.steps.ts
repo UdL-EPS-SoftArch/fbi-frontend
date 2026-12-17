@@ -17,7 +17,7 @@ type EditableQuestion = {
 
 declare module '@cucumber/cucumber' {
   interface World {
-    officialTestFixture: OfficialTestFixture;
+    officialTestFixture: OfficialTestFixture & { questions: string[] };
     editableQuestion: EditableQuestion;
   }
 }

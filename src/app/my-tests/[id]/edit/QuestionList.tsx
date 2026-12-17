@@ -1,7 +1,5 @@
 "use client";
 
-import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerKey";
-import { EditorTabs } from "@/components/test-editor/editorTabs";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { ApiError, toApiError } from "@/api/apiError";
@@ -26,7 +24,8 @@ type Props<Q extends QuestionRow> = {
     questions: Q[];
     onChange: (change: QuestionChange) => void;
     disabled?: boolean;
-    renderGrading?: (question: Q) => ReactNode;
+    renderGrading?: (question: Q, disabled: boolean) => ReactNode;
+    renderOptions?: (question: Q, disabled: boolean) => ReactNode;
     isIncomplete?: (question: Q) => boolean;
     stageChanges?: boolean;
     onStatementDirtyChange?: (dirty: boolean) => void;
@@ -35,7 +34,7 @@ type Props<Q extends QuestionRow> = {
 type StatementEditor = { kind: "add" } | { kind: "edit"; question: QuestionRow; etag?: string };
 
 export function QuestionList<Q extends QuestionRow>({
-    testId, questions, onChange, disabled, renderGrading, isIncomplete, stageChanges, onStatementDirtyChange,
+    testId, questions, onChange, disabled, renderGrading, renderOptions, isIncomplete, stageChanges, onStatementDirtyChange,
 }: Props<Q>) {
     const fieldId = useId();
     const [editor, setEditor] = useState<StatementEditor | null>(null);
@@ -163,7 +162,8 @@ export function QuestionList<Q extends QuestionRow>({
                                     <p className="text-sm">Score: {question.score}</p>
                                 </div>
                                 {incomplete && <p className="text-sm font-semibold text-yellow-arcade">Incomplete question</p>}
-                                {renderGrading ? renderGrading(question) : <p className="break-words">{question.text}</p>}
+                                {renderGrading ? renderGrading(question, blocked) : <p className="break-words">{question.text}</p>}
+                                {renderOptions?.(question, blocked)}
                                 <div className="flex flex-wrap gap-2">
                                     <Button type="button" variant="outline" disabled={blocked}
                                             onClick={event => void startEdit(question, event.currentTarget)}>Edit</Button>
@@ -220,29 +220,5 @@ export function QuestionList<Q extends QuestionRow>({
                            confirmLabel="Delete question" destructive
                            onConfirm={() => deleting ? remove(deleting) : undefined}/>
         </section>
-    );
-}
-
-export function CustomQuestionList({ testId, initialQuestions, children }: {
-    testId: string;
-    initialQuestions: EditorQuestion[];
-    children: ReactNode;
-}) {
-    const [questions, setQuestions] = useState(initialQuestions);
-
-    function changeQuestion(change: QuestionChange) {
-        setQuestions(current => {
-            if (change.kind === "delete") return current.filter(question => question.id !== change.id);
-            if (change.kind === "add") return [...current, { ...change.question, answerId: "", options: [] }];
-            return current.map(question =>
-                question.id === change.question.id ? { ...question, ...change.question } : question);
-        });
-    }
-
-    return (
-        <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
-            {children}
-            <QuestionList testId={testId} questions={questions} onChange={changeQuestion}/>
-        </EditorTabs>
     );
 }

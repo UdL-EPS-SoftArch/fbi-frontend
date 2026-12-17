@@ -4,9 +4,12 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerKey";
+import { AnswerOptionsEditor } from "@/components/test-editor/answerOptionsEditor";
+import { saveEditorOptions, stageOptionChange, type OptionChange, type OptionDraft } from "@/lib/editorOptions";
 import { EditorTabs } from "@/components/test-editor/editorTabs";
 import { questionRow } from "@/types/question";
 import { useUnsavedDraftWarning } from "@/lib/useUnsavedDraftWarning";
@@ -33,23 +36,24 @@ type Props = {
     details: Details;
     subjectChoices: { uri: string; name: string; archived: boolean }[];
     submittedAttemptCount: number;
-    draftQuestions?: EditorQuestion[];
+    initialQuestions: EditorQuestion[];
+    isDraft: boolean;
 };
 
-export function CustomTestEditor({ id, details, subjectChoices, submittedAttemptCount, draftQuestions }: Props) {
+export function CustomTestEditor({ id, details, subjectChoices, submittedAttemptCount, initialQuestions, isDraft }: Props) {
     const router = useRouter();
     const redirectOnError = useApiErrorRedirect();
     const [error, setApiError] = useState<ApiError | null>(null);
     const retryIn = useRetryCountdown(error);
-    const isDraft = draftQuestions !== undefined;
     const savedDetails = useRef(details);
-    const savedQuestions = useRef(new Map(draftQuestions?.map(question => [question.id, question])));
+    const savedQuestions = useRef(new Map(initialQuestions.map(question => [question.id, question])));
+    const optionDrafts = useRef(new Map<string, OptionDraft>());
     const saving = useRef(false);
     const [saved, setSaved] = useState(false);
     const [statementDirty, setStatementDirty] = useState(false);
     const { register, control, handleSubmit, reset, setValue, setError, setFocus,
         formState: { errors, isDirty, isSubmitting } } =
-        useForm<EditorValues>({ defaultValues: { ...details, questions: draftQuestions ?? [] } });
+        useForm<EditorValues>({ defaultValues: { ...details, questions: initialQuestions } });
     const { append, remove } = useFieldArray({ control, name: "questions" });
     const questions = useWatch({ control, name: "questions" });
     useUnsavedDraftWarning(isDraft && (isDirty || statementDirty));
@@ -58,32 +62,61 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
 
     function changeQuestion(change: QuestionChange) {
         setSaved(false);
+        const persisted = savedQuestions.current;
         if (change.kind === "add") {
-            append({ ...change.question, answerId: "", options: [] });
+            const question = { ...change.question, answerId: "", options: [] };
+            if (!isDraft) persisted.set(question.id, question);
+            append(question);
             return;
         }
         const id = change.kind === "delete" ? change.id : change.question.id;
         const index = questions.findIndex(question => question.id === id);
         if (index < 0) return;
-        if (change.kind === "delete") remove(index);
-        else setValue(`questions.${index}.text`, change.question.text, { shouldDirty: true });
+        if (change.kind === "delete") {
+            optionDrafts.current.delete(id);
+            if (!isDraft) persisted.delete(id);
+            remove(index);
+        } else {
+            const previous = persisted.get(id);
+            if (!isDraft && previous) persisted.set(id, { ...previous, text: change.question.text });
+            setValue(`questions.${index}.text`, change.question.text, { shouldDirty: true });
+        }
     }
 
-    async function persistQuestions(current: EditorQuestion[], service: QuestionService) {
+    function changeOptions(question: EditorQuestion, change: OptionChange) {
+        const index = questions.findIndex(item => item.id === question.id);
+        const updated = stageOptionChange(optionDrafts.current, question, change);
+        setSaved(false);
+        setValue(`questions.${index}`, { ...question, ...updated }, { shouldDirty: true });
+    }
+
+    async function persistQuestions(current: EditorQuestion[], service: QuestionService, options: AnswerOptionService) {
         const persisted = savedQuestions.current;
         const next: EditorQuestion[] = [];
         for (const [index, question] of current.entries()) {
             const previous = persisted.get(question.id);
+            const draft = optionDrafts.current.get(question.id);
             let updated = question;
             if (!previous) {
                 const created = await service.createQuestion({ test: `/tests/${id}`, questionText: question.text });
                 updated = { ...question, ...questionRow(created) };
+                if (draft) {
+                    optionDrafts.current.delete(question.id);
+                    optionDrafts.current.set(updated.id, draft);
+                }
                 setValue(`questions.${index}`, updated, { shouldDirty: true });
             } else if (question.text !== previous.text) {
                 const version = await getQuestionEditVersion(question.id, previous.text);
                 if (!version.ok) throw new ApiError(version);
                 const edited = await service.updateQuestion(question.id, { questionText: question.text }, version.etag);
                 updated = { ...question, ...questionRow(edited) };
+            }
+            if (draft) {
+                persisted.set(updated.id, { ...updated, ...draft.saved });
+                const savedOptions = await saveEditorOptions(options, updated.id, draft, question.answerId);
+                updated = { ...updated, ...savedOptions };
+                optionDrafts.current.delete(updated.id);
+                setValue(`questions.${index}`, updated, { shouldDirty: true });
             }
             persisted.set(updated.id, updated);
             next.push(updated);
@@ -109,13 +142,16 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
         }
 
         try {
+            if (!isDraft && values.questions.some(question => optionDrafts.current.has(question.id) && !question.answerId)) {
+                throw new ApiError({ status: 400, message: "Choose a correct answer before saving changes to a published test." });
+            }
             const auth = clientAuthProvider();
             if (Object.keys(changes).length > 0) {
                 await new TestService(auth).updateTest(id, changes);
                 savedDetails.current = { ...savedDetails.current, ...changes };
             }
+            const questions = await persistQuestions(values.questions, new QuestionService(auth), new AnswerOptionService(auth));
             if (isDraft) {
-                const questions = await persistQuestions(values.questions, new QuestionService(auth));
                 reset({ ...savedDetails.current, questions });
                 setSaved(true);
                 return;
@@ -202,14 +238,16 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
             {saved && !isDirty && <p role="status" className="text-sm font-semibold">Draft saved.</p>}
         </form>
     );
-    if (!isDraft) return form;
-
     return (
         <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
             {form}
-            <QuestionList testId={id} questions={questions} onChange={changeQuestion} stageChanges
+            <QuestionList testId={id} questions={questions} onChange={changeQuestion} stageChanges={isDraft}
                           disabled={isSubmitting} onStatementDirtyChange={setStatementDirty}
-                          isIncomplete={question => question.options.length < 2 || !question.answerId}/>
+                          isIncomplete={question => isDraft && (question.options.length < 2 || !question.answerId)}
+                          renderOptions={(question, disabled) => (
+                              <AnswerOptionsEditor value={question} disabled={disabled}
+                                                   onChange={change => changeOptions(question, change)}/>
+                          )}/>
         </EditorTabs>
     );
 }

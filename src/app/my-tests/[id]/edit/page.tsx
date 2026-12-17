@@ -10,7 +10,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
-import { CustomQuestionList } from "./QuestionList";
 import { CustomTestEditor } from "./customTestEditor";
 
 export default async function EditCustomTestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,13 +64,7 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
                 <h1 id="custom-test-editor">Edit custom test</h1>
                 <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
             </header>
-            {isDraft ? (
-                <CustomTestEditor key={id} id={id} draftQuestions={questions} {...editor}/>
-            ) : (
-                <CustomQuestionList key={id} testId={id} initialQuestions={questions}>
-                    <CustomTestEditor id={id} {...editor}/>
-                </CustomQuestionList>
-            )}
+            <CustomTestEditor key={id} id={id} initialQuestions={questions} isDraft={isDraft} {...editor}/>
         </main>
     );
 }

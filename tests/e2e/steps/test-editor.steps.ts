@@ -161,3 +161,87 @@ Then('the login is shown for the answer key editor', async function () {
 Then('question {int} is highlighted as incomplete', async function (position: number) {
   await expect(row(this.page, position).getByText('Incomplete question', { exact: true })).toBeVisible();
 });
+
+const optionForm = (page: Page) => page.getByRole('form', { name: 'Answer option', exact: true });
+const optionGroup = (page: Page, question: number) => row(page, question).getByRole('group', { name: 'Correct answer', exact: true });
+
+Given('I open a custom draft with saved answer options', async function () {
+  const request = this.page.request;
+  const title = `Answer options ${randomUUID()}`;
+  const subject = await createAdminResource(request, '/subjects', { name: title });
+  const test = await createCustomTest(request, subject.uri, title);
+  const question = await (await studentApiRequest(request, '/questions', 'POST', {
+    test: test.uri, questionText: 'First question',
+  })).json();
+  for (const optionText of ['Alpha', 'Beta', 'Gamma']) {
+    await studentApiRequest(request, '/answerOptions', 'POST', {
+      question: question.uri, optionText, isCorrect: optionText === 'Alpha',
+    });
+  }
+  await this.page.goto(`http://localhost:3000/my-tests/${test.uri.split('/').at(-1)}/edit`);
+});
+
+When('I open that official draft with a third option in its first question', async function () {
+  const { uri, questions } = this.officialTestFixture;
+  await adminApiRequest(this.page.request, '/answerOptions', 'POST', {
+    question: questions[0], optionText: 'Third option', isCorrect: false,
+  });
+  await this.page.goto(`http://localhost:3000/admin/official-tests/${uri.split('/').at(-1)}/edit`);
+});
+
+async function submitOption(page: Page, text: string) {
+  const form = optionForm(page);
+  await form.getByLabel('Option text', { exact: true }).fill(text);
+  await form.getByRole('button', { name: 'Save option', exact: true }).click();
+}
+
+When('I add answer option {string} to question {int}', async function (text: string, question: number) {
+  await row(this.page, question).getByRole('button', { name: 'Add option', exact: true }).click();
+  await submitOption(this.page, text);
+});
+
+When('I rename answer option {string} in question {int} to {string}',
+  async function (text: string, question: number, replacement: string) {
+    await row(this.page, question).getByRole('button', { name: `Edit option: ${text}`, exact: true }).click();
+    await submitOption(this.page, replacement);
+  },
+);
+
+When('I remove answer option {string} from question {int}', async function (text: string, question: number) {
+  await row(this.page, question).getByRole('button', { name: `Remove option: ${text}`, exact: true }).click();
+});
+
+When('I mark answer option {string} correct in question {int}', async function (text: string, question: number) {
+  await optionGroup(this.page, question).getByRole('radio', { name: text, exact: true }).check();
+});
+
+When('I cancel the answer option form', async function () {
+  await optionForm(this.page).getByRole('button', { name: 'Cancel', exact: true }).click();
+});
+
+Then('the answer option field shows {string}', async function (message: string) {
+  const field = optionForm(this.page).getByLabel('Option text', { exact: true });
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(message);
+});
+
+Then('question {int} has only {string} marked correct', async function (question: number, text: string) {
+  const group = optionGroup(this.page, question);
+  await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
+  await expect(group.getByRole('radio', { name: text, exact: true })).toBeChecked();
+});
+
+Then('question {int} has no correct option selected', async function (question: number) {
+  const group = optionGroup(this.page, question);
+  await expect(group).toBeVisible();
+  await expect(group.getByRole('radio', { checked: true })).toHaveCount(0);
+});
+
+Then('question {int} has answer options {string} in order', async function (question: number, ordered: string) {
+  const group = optionGroup(this.page, question);
+  const options = ordered.split(', ');
+  await expect(group.getByRole('radio')).toHaveCount(options.length);
+  for (const [index, option] of options.entries()) {
+    await expect(group.getByRole('radio').nth(index)).toHaveAccessibleName(option);
+  }
+});
