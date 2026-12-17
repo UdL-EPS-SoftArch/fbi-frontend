@@ -2,7 +2,7 @@ import { ApiError } from "@/api/apiError";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Test } from "@/types/test";
-import type { TestAttempt, TestAttemptInput, TestAttemptStatus, TestProgress } from "@/types/testAttempt";
+import type { TestAttempt, TestAttemptInput, TestAttemptStatus, TestHistory, TestProgress } from "@/types/testAttempt";
 import type { User } from "@/types/user";
 import { getHal } from "./halClient";
 import { HalService, readPages } from "./halService";
@@ -38,6 +38,26 @@ export class TestAttemptService extends HalService<TestAttempt> {
     }
     getTestAttemptsByTest(test: Test, params?: PageParams): Promise<PageResult<TestAttempt>> {
         return this.search("findByTest", { test: test.uri ?? "" }, params);
+    }
+
+    /**
+     * The authenticated user's submitted attempts, newest first (US-EST-24). The `testHistory` projection
+     * has the subject and test names but not the maximum score, and the search leaves `maxScore` empty,
+     * so each attempt of the page is also read by id (in parallel) for it.
+     */
+    async getMyHistory(params: PageParams): Promise<PageResult<TestHistory & { maxScore?: number }>> {
+        const history = await this.search<TestHistory>("myHistory", { projection: "testHistory" }, params);
+        const items = await Promise.all(history.items.map(async row => {
+            // Self links may be templated (`/testAttempts/1{?projection}`).
+            const id = row.link("self").href.replace(/\{[^}]*}$/, "").match(/\/testAttempts\/(\d+)$/)?.[1];
+            const attempt = id ? await this.getById(id).catch((error: unknown) => {
+                // Without it the row still shows, only without the maximum.
+                if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+                throw error;
+            }) : null;
+            return Object.assign(row, { maxScore: attempt?.maxScore });
+        }));
+        return { ...history, items };
     }
 
     /** The user's submitted attempts and best score on one test, or `null` if none was submitted. */
