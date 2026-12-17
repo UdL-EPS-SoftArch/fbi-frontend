@@ -109,7 +109,8 @@ export type PublicProfileView =
     };
 
 /** Only web addresses are rendered as images. */
-function imageUrl(url: string | null | undefined): string | null {
+/** Only http(s) or same-site image URLs are shown. */
+export function imageUrl(url: string | null | undefined): string | null {
     return url && /^(https?:\/\/|\/)/.test(url) ? url : null;
 }
 
