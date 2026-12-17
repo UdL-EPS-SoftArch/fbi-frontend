@@ -117,3 +117,93 @@ Feature: Manage test questions
     When I open the answer key test editor
     Then the login is shown for the answer key editor
     And the answer key tab is unavailable
+
+  @answer-options
+  Scenario Outline: An author saves ordered options and one correct answer
+    Given I use a <screen> screen
+    And I am logged in as <actor>
+    And I open the <kind> test editor with two questions
+    When I add answer option "Alpha" to question 1
+    And I add answer option "Beta" to question 1
+    And I add answer option "Gamma" to question 1
+    And I add answer option "Delta" to question 1
+    And I rename answer option "Beta" in question 1 to "Updated beta"
+    And I remove answer option "Gamma" from question 1
+    And I mark answer option "Alpha" correct in question 1
+    Then question 1 has only "Alpha" marked correct
+    When I mark answer option "Delta" correct in question 1
+    Then question 1 has only "Delta" marked correct
+    And the question list fits on the screen
+    When I click the button "<save>"
+    Then I should see "<confirmation>"
+    When I reload the page
+    Then question 1 has answer options "Alpha, Updated beta, Delta" in order
+    And question 1 has only "Delta" marked correct
+
+    Examples:
+      | screen  | actor            | kind     | save         | confirmation   |
+      | phone   | a student        | custom   | Save draft   | Draft saved.   |
+      | desktop | an administrator | official | Save changes | Changes saved. |
+
+  @answer-options
+  Scenario: An author sees duplicate options flagged on add and edit
+    Given I am logged in as a student
+    And I open a custom draft with saved answer options
+    When I add answer option "Alpha" to question 1
+    Then the answer option field shows "Duplicate answer option"
+    When I cancel the answer option form
+    And I rename answer option "Beta" in question 1 to " alpha "
+    Then the answer option field shows "Duplicate answer option"
+    When I cancel the answer option form
+    And I reload the page
+    Then question 1 has answer options "Alpha, Beta, Gamma" in order
+
+  @answer-options
+  Scenario: A student saves a draft after removing its correct answer
+    Given I use a phone screen
+    And I am logged in as a student
+    And I open a custom draft with saved answer options
+    When I remove answer option "Alpha" from question 1
+    Then question 1 is highlighted as incomplete
+    When I click the button "Save draft"
+    Then I see the draft save confirmation
+    When I reload the page
+    Then question 1 has answer options "Beta, Gamma" in order
+    And question 1 has no correct option selected
+    And question 1 is highlighted as incomplete
+
+  @answer-options
+  Scenario: An official draft without a correct answer cannot be published
+    Given I am logged in as an administrator
+    And a complete official draft without a recorded review
+    And I open that official draft with a third option in its first question
+    When I remove answer option "First option" from question 1
+    And I save the official test edits
+    Then I should see "Changes saved."
+    When I reload the page
+    Then question 1 is highlighted as incomplete
+    And question 1 has answer options "Second option, Third option" in order
+    And question 1 has no correct option selected
+    When I visit "/admin"
+    And I open "Official tests" from the administration sidebar
+    And I open the official draft's subject
+    And I publish the official test
+    And I confirm official publication
+    Then the official publication checklist should show:
+      | Question 1 has no correct answer |
+    And the official test should be "Draft"
+
+  @answer-options
+  Scenario: An author updates the options of a published custom test
+    Given I am logged in as a student
+    And my published custom test has 0 submitted attempts and 0 in progress
+    When I open the custom test editor directly
+    And I add answer option "Third option" to question 1
+    And I remove answer option "First option" from question 1
+    And I click the button "Save changes"
+    Then I should see "Choose a correct answer before saving changes to a published test."
+    When I mark answer option "Third option" correct in question 1
+    And I click the button "Save changes"
+    And I edit the custom test
+    Then question 1 has answer options "Second option, Third option" in order
+    And question 1 has only "Third option" marked correct

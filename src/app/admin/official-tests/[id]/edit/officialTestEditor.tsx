@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
-import { Controller, FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
@@ -14,7 +14,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { AnswerOptionsEditor } from "@/components/test-editor/answerOptionsEditor";
+import { saveEditorOptions, stageOptionChange, type EditorOptions, type OptionChange, type OptionDraft } from "@/lib/editorOptions";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
 import { applyDetailErrors, DETAIL_FIELDS, OfficialTestDetailsFields } from "../../officialTestDetailsFields";
@@ -41,7 +42,7 @@ type FormValues = {
     questions: Record<string, QuestionValues>;
 };
 
-type PreparedEdits = { edits: OfficialTestEdit[]; etags: string[] };
+type PreparedEdits = { edits: OfficialTestEdit[]; etags: (string | undefined)[] };
 
 const questionKey = (id: string) => `q${id}`;
 
@@ -62,13 +63,15 @@ export function OfficialTestEditor({
     const [validationError, setValidationError] = useState<ApiError | null>(null);
     const formId = useId();
     const [questions, setQuestions] = useState(initialQuestions);
+    const [optionValues, setOptionValues] = useState<Record<string, EditorOptions>>({});
+    const optionDrafts = useRef(new Map<string, OptionDraft>());
     const defaultValues: FormValues = {
         details,
-        questions: Object.fromEntries(questions.map(({ id, score, answerId }) => [questionKey(id), { score, answerId }])),
+        questions: Object.fromEntries(questions.map(({ id, score }) => [questionKey(id), { score }])),
     };
     const saved = useRef(defaultValues);
     const form = useForm({ defaultValues });
-    const { register, control, handleSubmit, reset, setValue, unregister, setError: setFieldError, formState: { errors } } = form;
+    const { register, handleSubmit, reset, setValue, unregister, setError: setFieldError, formState: { errors } } = form;
     const redirectForError = useApiErrorRedirect();
     const [savedTitle, setSavedTitle] = useState(details.title);
     const [submittedCount, setSubmittedCount] = useState(attemptCount);
@@ -95,7 +98,7 @@ export function OfficialTestEditor({
         const tests = new TestService(auth);
         const questionService = new QuestionService(auth);
         const answers = new AnswerOptionService(auth);
-        let completed = 0;
+        let completed = false;
         // The API commits each resource separately. Retain the successful values for a retry.
         try {
             for (const [index, edit] of edits.entries()) {
@@ -104,21 +107,28 @@ export function OfficialTestEditor({
                     const updated = await tests.updateTest(id, detailsPayload(edit.next), etag);
                     saved.current.details = detailsOf(updated, edit.next.subject);
                     setSavedTitle(updated.title);
+                } else if (edit.kind === "score") {
+                    const updated = await questionService.updateQuestion(edit.questionId, { score: edit.next }, etag);
+                    saved.current.questions[questionKey(edit.questionId)].score = updated.score;
+                    setQuestions(current => current.map(item =>
+                        item.id === edit.questionId ? { ...item, score: updated.score } : item));
                 } else {
-                    const question = saved.current.questions[questionKey(edit.questionId)];
-                    if (edit.kind === "score") {
-                        const updated = await questionService.updateQuestion(edit.questionId, { score: edit.next }, etag);
-                        question.score = updated.score;
-                        setQuestions(current => current.map(item =>
-                            item.id === edit.questionId ? { ...item, score: updated.score } : item));
-                    } else {
-                        await answers.updateAnswerOption(edit.next, { isCorrect: true }, etag);
-                        question.answerId = edit.next;
-                        setQuestions(current => current.map(item =>
-                            item.id === edit.questionId ? { ...item, answerId: edit.next } : item));
+                    const draft = optionDrafts.current.get(edit.questionId)!;
+                    const before = draft.saved;
+                    try {
+                        await saveEditorOptions(answers, edit.questionId, draft, edit.answerId);
+                        optionDrafts.current.delete(edit.questionId);
+                        clearOptionValues(edit.questionId);
+                    } finally {
+                        if (before !== draft.saved) {
+                            const persisted = draft.saved;
+                            setQuestions(current => current.map(item =>
+                                item.id === edit.questionId ? { ...item, ...persisted } : item));
+                            completed = true;
+                        }
                     }
                 }
-                completed++;
+                completed = true;
             }
         } catch (failure) {
             if (completed) setStatus("Some changes were saved.");
@@ -157,10 +167,17 @@ export function OfficialTestEditor({
             }
             for (const { id: questionId } of questions) {
                 const key = questionKey(questionId);
-                const { score, answerId } = values.questions[key];
+                const { score } = values.questions[key];
                 const previous = saved.current.questions[key];
                 if (score !== previous.score) edits.push({ kind: "score", questionId, previous: previous.score, next: score });
-                if (answerId !== previous.answerId) edits.push({ kind: "answer", questionId, previous: previous.answerId, next: answerId });
+                const draft = optionDrafts.current.get(questionId);
+                const answerId = optionValues[questionId]?.answerId ?? "";
+                if (draft && (draft.writes.length || answerId !== draft.saved.answerId)) {
+                    if (!isDraft && !answerId) {
+                        throw new ApiError({ status: 400, message: "Choose a correct answer before saving changes to a published test." });
+                    }
+                    edits.push({ kind: "options", questionId, answerId });
+                }
             }
             if (edits.length === 0) {
                 setStatus("No changes to save.");
@@ -200,15 +217,32 @@ export function OfficialTestEditor({
         }
     }
 
+    function changeOptions(question: EditorQuestion, change: OptionChange) {
+        const value = optionValues[question.id] ?? question;
+        const updated = stageOptionChange(optionDrafts.current, { ...value, id: question.id }, change);
+        setOptionValues(current => ({ ...current, [question.id]: updated }));
+        setStatus("");
+    }
+
+    function clearOptionValues(questionId: string) {
+        setOptionValues(current => {
+            const next = { ...current };
+            delete next[questionId];
+            return next;
+        });
+    }
+
     function changeQuestions(change: QuestionChange) {
         refreshValidation();
         if (change.kind === "delete") {
             const key = questionKey(change.id);
+            optionDrafts.current.delete(change.id);
+            clearOptionValues(change.id);
             delete saved.current.questions[key];
             unregister(`questions.${key}`);
             setQuestions(current => current.filter(question => question.id !== change.id));
         } else if (change.kind === "add") {
-            const values = { score: change.question.score, answerId: "" };
+            const values = { score: change.question.score };
             const key = questionKey(change.question.id);
             saved.current.questions[key] = values;
             setValue(`questions.${key}`, values);
@@ -261,10 +295,14 @@ export function OfficialTestEditor({
                             <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
                                                        subjectLocked={submittedCount > 0}/>
                             <QuestionList testId={id} questions={questions} disabled={blocked || pending !== null}
-                                          onChange={changeQuestions} renderGrading={question => {
+                                          onChange={changeQuestions}
+                                          isIncomplete={question => {
+                                              const value = optionValues[question.id] ?? question;
+                                              return isDraft && (value.options.length < 2 || !value.answerId);
+                                          }}
+                                          renderGrading={(question, disabled) => {
                                 const key = questionKey(question.id);
                                 const scoreId = `${formId}-score-${question.id}`;
-                                const answerLabel = `${formId}-answer-${question.id}`;
                                 const scoreError = errors.questions?.[key]?.score;
                                 return (
                                     <fieldset key={question.id} className="grid min-w-0 gap-4">
@@ -283,26 +321,9 @@ export function OfficialTestEditor({
                                                 {scoreError.message}
                                             </p>}
                                         </div>
-                                        {question.options.length > 0 && (
-                                            <div className="grid gap-2">
-                                                <p id={answerLabel} className="text-sm font-semibold">Correct answer</p>
-                                                <Controller control={control} name={`questions.${key}.answerId`}
-                                                            render={({ field }) => (
-                                                    <RadioGroup aria-labelledby={answerLabel} value={field.value} onValueChange={field.onChange}
-                                                                disabled={blocked}>
-                                                        {question.options.map(option => {
-                                                            const optionId = `${answerLabel}-${option.id}`;
-                                                            return (
-                                                                <div className="flex min-w-0 items-center gap-2" key={option.id}>
-                                                                    <RadioGroupItem id={optionId} value={option.id}/>
-                                                                    <Label className="min-w-0 break-words py-2" htmlFor={optionId}>{option.text}</Label>
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </RadioGroup>
-                                                )}/>
-                                            </div>
-                                        )}
+                                        <AnswerOptionsEditor value={optionValues[question.id] ?? question}
+                                                             disabled={disabled}
+                                                             onChange={change => changeOptions(question, change)}/>
                                     </fieldset>
                                 );
                             }}/>
