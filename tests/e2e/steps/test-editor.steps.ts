@@ -5,12 +5,13 @@ import type { Page, Route } from 'playwright';
 import { API, adminApiRequest, createAdminResource, createCustomTest, studentApiRequest } from '../support/admin-api.mjs';
 
 declare module '@cucumber/cucumber' {
-  interface World { firstEditorQuestion: string; answerKeyEditorPath: string }
+  interface World { firstEditorQuestion: string; answerKeyEditorPath: string; questionEditorTestUri?: string }
 }
 
 const list = (page: Page) => page.getByRole('region', { name: 'Questions', exact: true });
 const row = (page: Page, position: number) => list(page).getByRole('listitem').nth(position - 1);
 const form = (page: Page) => page.getByRole('form', { name: 'Question statement' });
+const scoreInput = (page: Page, position: number) => row(page, position).getByRole('spinbutton', { name: 'Score', exact: true });
 
 Given(/^I open the (custom|official) test editor with two questions$/, async function (kind: string) {
   const request = this.page.request;
@@ -20,6 +21,7 @@ Given(/^I open the (custom|official) test editor with two questions$/, async fun
   const test = official
     ? await createAdminResource(request, '/tests', { title, subject: subject.uri, testType: 'OFFICIAL', year: 2026 })
     : await createCustomTest(request, subject.uri, title);
+  this.questionEditorTestUri = test.uri;
   const api = official ? adminApiRequest : studentApiRequest;
   for (const questionText of ['First question', 'Second question']) {
     const response = await api(request, '/questions', 'POST', { test: test.uri, questionText });
@@ -54,7 +56,7 @@ Then('question {int} is {string} and scores {int}', async function (position: nu
   const question = row(this.page, position);
   await expect(question.getByText(`Question ${position}`, { exact: true })).toBeVisible();
   await expect(question.getByText(statement, { exact: true })).toBeVisible();
-  await expect(question.getByText(`Score: ${score}`, { exact: true })).toBeVisible();
+  await expect(scoreInput(this.page, position)).toHaveValue(String(score));
 });
 
 Then('the editor has {int} questions', async function (count: number) {
@@ -64,6 +66,42 @@ Then('the editor has {int} questions', async function (count: number) {
 Then('the question list fits on the screen', async function () {
   await expect(list(this.page)).toBeVisible();
   expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(this.page.viewportSize().width);
+});
+
+When('I set the score for question {int} to {string}', async function (position: number, score: string) {
+  const input = scoreInput(this.page, position);
+  await input.fill(score);
+  await expect(input).toHaveValue(score);
+});
+
+Then('the score input for question {int} has value {string}', async function (position: number, score: string) {
+  const input = scoreInput(this.page, position);
+  await expect(input).toHaveValue(score);
+  await expect(input).toHaveAttribute('type', 'number');
+  await expect(input).toHaveAttribute('min', '0');
+  await expect(input).toHaveAttribute('step', '1');
+});
+
+Then('the score input for question {int} shows a whole-number error', async function (position: number) {
+  const input = scoreInput(this.page, position);
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription(/non-negative whole number/i);
+});
+
+Then('the editor shows a maximum score of {int}', async function (score: number) {
+  await expect(list(this.page).getByText(`Maximum score: ${score}`, { exact: true })).toBeVisible();
+});
+
+Then('question {int} is labelled {string}', async function (position: number, label: string) {
+  await expect(row(this.page, position).getByText(label, { exact: true })).toBeVisible();
+});
+
+Then(/^the saved (custom|official) test has a maximum score of (\d+)$/, async function (kind: string, score: string) {
+  const official = kind === 'official';
+  const uri = this.questionEditorTestUri ?? (official ? this.officialTestFixture.uri : this.customTestFixture.uri);
+  const request = official ? adminApiRequest : studentApiRequest;
+  const response = await request(this.page.request, uri);
+  expect((await response.json()).maxScore).toBe(Number(score));
 });
 
 When('another editor saves {string} before my save receives {int}', async function (questionText: string, status: number) {

@@ -207,3 +207,109 @@ Feature: Manage test questions
     And I edit the custom test
     Then question 1 has answer options "Second option, Third option" in order
     And question 1 has only "Third option" marked correct
+
+  @question-scores
+  Scenario Outline: An author assigns question scores and sees the maximum before saving
+    Given I use a <screen> screen
+    And I am logged in as <actor>
+    And I open the <kind> test editor with two questions
+    Then the editor shows a maximum score of 2
+    When I click the button "Add question"
+    And I save the question statement "Third question"
+    Then the score input for question 3 has value "1"
+    And the editor shows a maximum score of 3
+    When I set the score for question 3 to "4"
+    And I set the score for question 2 to "0"
+    Then the editor shows a maximum score of 5
+    And question 2 is labelled "Not scored"
+    And the question list fits on the screen
+    And the saved <kind> test has a maximum score of <saved before edit>
+    When I click the button "<save>"
+    Then I should see "<confirmation>"
+    And the saved <kind> test has a maximum score of 5
+    When I reload the page
+    Then the score input for question 3 has value "4"
+    And the score input for question 2 has value "0"
+    And question 2 is labelled "Not scored"
+    And the editor shows a maximum score of 5
+
+    Examples:
+      | screen  | actor            | kind     | save         | confirmation   | saved before edit |
+      | phone   | a student        | custom   | Save draft   | Draft saved.   | 2                 |
+      | desktop | an administrator | official | Save changes | Changes saved. | 3                 |
+
+  @question-scores
+  Scenario Outline: An invalid score cannot be saved
+    Given I am logged in as <actor>
+    And I open the <kind> test editor with two questions
+    Then the score input for question 1 has value "1"
+    When I set the score for question 1 to "<score>"
+    And I click the button "<save>"
+    Then the score input for question 1 shows a whole-number error
+    And the editor shows a maximum score of 2
+    And the saved <kind> test has a maximum score of 2
+    When I reload the page
+    Then the score input for question 1 has value "1"
+
+    Examples:
+      | actor            | kind     | save         | score |
+      | a student        | custom   | Save draft   | -1    |
+      | a student        | custom   | Save draft   | 1.5   |
+      | a student        | custom   | Save draft   |       |
+      | an administrator | official | Save changes | -1    |
+      | an administrator | official | Save changes | 1.5   |
+      | an administrator | official | Save changes |       |
+
+  @question-scores
+  Scenario Outline: An author can save the largest supported maximum score
+    Given I am logged in as <actor>
+    And I open the <kind> test editor with two questions
+    Then the score input for question 1 has value "1"
+    When I set the score for question 1 to "2147483647"
+    Then I should see "The maximum score must be 2,147,483,647 or less."
+    When I click the button "<save>"
+    Then the saved <kind> test has a maximum score of 2
+    When I set the score for question 2 to "0"
+    Then the editor shows a maximum score of 2147483647
+    When I click the button "<save>"
+    Then I should see "<confirmation>"
+    And the saved <kind> test has a maximum score of 2147483647
+
+    Examples:
+      | actor            | kind     | save         | confirmation   |
+      | a student        | custom   | Save draft   | Draft saved.   |
+      | an administrator | official | Save changes | Changes saved. |
+
+  @question-scores
+  Scenario: A student's score change preserves a submitted attempt
+    Given I use a phone screen
+    And I am logged in as a student
+    And my published custom test has 1 submitted attempts and 0 in progress
+    When I open the custom test editor directly
+    Then I should see "1 attempt exists; past scores won't change"
+    And the score input for question 1 has value "1"
+    When I set the score for question 1 to "3"
+    Then the editor shows a maximum score of 7
+    When I click the button "Save changes"
+    And I edit the custom test
+    Then the score input for question 1 has value "3"
+    And the saved custom test has a maximum score of 7
+    And the submitted attempts keep their saved scores
+
+  @question-scores
+  Scenario: An administrator's score change preserves a submitted attempt
+    Given I use a desktop screen
+    And I am logged in as an administrator
+    And a published official test with 1 submitted attempts and 0 in progress
+    When I open the official test editor directly
+    Then the editor should warn about 1 submitted attempts
+    And the score input for question 1 has value "1"
+    When I change the first question's "score" to "3"
+    Then the editor shows a maximum score of 7
+    When I save the official test edits
+    Then the official edit confirmation should warn about 1 submitted attempts
+    When I confirm the official test edits
+    Then I should see "Changes saved."
+    And the first question's saved "score" should be "3"
+    And the saved official test has a maximum score of 7
+    And the submitted official attempts keep their saved scores
