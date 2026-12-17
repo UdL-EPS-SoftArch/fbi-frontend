@@ -1,9 +1,8 @@
 import type { QuestionRow } from "@/types/question";
 
-export type EditorQuestion = QuestionRow & {
-    answerId: string;
-    options: { id: string; text: string }[];
-};
+import type { EditorOptions } from "@/lib/editorOptions";
+
+export type EditorQuestion = QuestionRow & EditorOptions;
 
 export function AnswerKey({ questions }: { questions: EditorQuestion[] }) {
     const maximum = questions.reduce((sum, question) => sum + (question.annulled ? 0 : question.score), 0);
