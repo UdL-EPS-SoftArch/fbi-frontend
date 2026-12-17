@@ -106,6 +106,24 @@ export class TestAttemptService extends HalService<TestAttempt> {
      * The user's attempt in progress on the test, or `null`. `findByUser` is used (not `findByTest`)
      * because administrators get everyone's attempts from `findByTest`.
      */
+    /**
+     * The user's attempts in progress with their test, newest first (FE-EST-45). Like
+     * `findMyAttemptInProgress`, it reads the latest 100 attempts. Attempts whose test the user can
+     * no longer see are left out: they can't be continued from a page.
+     */
+    async getMyAttemptsInProgress(user: User): Promise<{ attempt: TestAttempt; test: Test }[]> {
+        const { items } = await this.getTestAttemptsByUser(user, { size: 100, sort: ["startedAt,desc"] });
+        const rows = await Promise.all(items.filter(item => item.status === "IN_PROGRESS").map(async attempt => {
+            try {
+                return { attempt, test: await this.getTestAttemptTest(attempt) };
+            } catch (error) {
+                if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+                throw error;
+            }
+        }));
+        return rows.filter(row => row !== null);
+    }
+
     async findMyAttemptInProgress(user: User, testUri: string): Promise<TestAttempt | null> {
         const { items } = await this.getTestAttemptsByUser(user, { size: 100, sort: ["startedAt,desc"] });
         for (const attempt of items.filter(item => item.status === "IN_PROGRESS")) {

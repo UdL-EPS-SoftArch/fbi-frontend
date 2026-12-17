@@ -8,7 +8,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
-import { toHistoryRowView, type HistoryRowView } from "@/lib/mappers/history";
+import { toHistoryRowView, toInProgressRowView, type HistoryRowView, type InProgressRowView } from "@/lib/mappers/history";
+import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "My history" };
@@ -62,6 +63,32 @@ function HistoryRow({ row }: { row: HistoryRowView }) {
     );
 }
 
+function InProgress({ rows }: { rows: InProgressRowView[] }) {
+    return (
+        <section aria-labelledby="in-progress" className="flex flex-col gap-3">
+            <h2 id="in-progress">In progress</h2>
+            <p className="text-text-2">Not submitted yet: your answers are saved, so you can carry on where you left off.</p>
+            <ul className="flex flex-col gap-3">
+                {rows.map(row => (
+                    <li key={row.key} className="px-dim flex flex-wrap items-center justify-between gap-3 bg-surface-1 p-4">
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <p className="text-xl [overflow-wrap:anywhere]">{row.testTitle}</p>
+                            {row.startedAt && (
+                                <p className="text-sm text-text-2">
+                                    Started <time dateTime={row.startedAt}>{dateFormat.format(new Date(row.startedAt))}</time>
+                                </p>
+                            )}
+                        </div>
+                        <Link href={row.continueHref} className={buttonVariants({ variant: "highlight", size: "sm" })}>
+                            Continue
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 /** My submitted attempts, newest first (FE-EST-24). Filters belong to FE-EST-25. */
 export default async function HistoryPage({ searchParams }: Props) {
     const { page: requestedPage } = await searchParams;
@@ -70,12 +97,21 @@ export default async function HistoryPage({ searchParams }: Props) {
         : 1;
     const currentHref = pageHref(page);
     const result = await loadOnServer(currentHref, async () => {
-        await requireUser(currentHref);
-        const history = await new TestAttemptService(serverAuthProvider).getMyHistory({ page: page - 1, size: pageSize });
-        return { rows: history.items.map(toHistoryRowView), totalPages: history.page.totalPages };
+        const user = await requireUser(currentHref);
+        const attempts = new TestAttemptService(serverAuthProvider);
+        const [history, inProgress] = await Promise.all([
+            attempts.getMyHistory({ page: page - 1, size: pageSize }),
+            // Shown on the first page only. Administrators' attempts are validation runs.
+            page === 1 && !isAdmin(user) ? attempts.getMyAttemptsInProgress(user) : [],
+        ]);
+        return {
+            rows: history.items.map(toHistoryRowView),
+            inProgress: inProgress.map(toInProgressRowView).filter(row => row !== null),
+            totalPages: history.page.totalPages,
+        };
     });
     if (!result.ok) return result.fallback;
-    const { rows, totalPages } = result.data;
+    const { rows, inProgress, totalPages } = result.data;
 
     return (
         <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
@@ -83,6 +119,8 @@ export default async function HistoryPage({ searchParams }: Props) {
                 <h1>My history</h1>
                 <p className="text-text-2">Your submitted attempts, newest first. Open one to see its results.</p>
             </header>
+            {inProgress.length > 0 && <InProgress rows={inProgress}/>}
+            {inProgress.length > 0 && <h2 id="submitted">Submitted</h2>}
             {rows.length > 0 ? (
                 <>
                     <ul aria-label="Submitted attempts" className="flex flex-col gap-4">
