@@ -1,3 +1,5 @@
+import { describeRequirement, isKnownRequirement } from "@/lib/badgeRequirements";
+import type { Badge, BadgeProgress } from "@/types/badge";
 import type { MyBadge } from "@/types/userBadge";
 import { imageUrl } from "./public";
 
@@ -20,5 +22,33 @@ export function toEarnedBadgeView(badge: MyBadge): EarnedBadgeView {
         iconUrl: imageUrl(badge.iconUrl),
         earnedAt: badge.earnedAt ?? null,
         stillAwarded: badge.badgeActive !== false,
+    };
+}
+
+/** One badge of the "All badges" tab: what it requires and, for students, how close they are. */
+export type BadgeRequirementView = {
+    key: string;
+    name: string;
+    iconUrl: string | null;
+    requirement: string;
+    earned: boolean;
+    /** Only when the server measured it for a badge not earned yet. */
+    progress: { current: number; target: number } | null;
+};
+
+export function toBadgeRequirementView(badge: Badge | BadgeProgress): BadgeRequirementView {
+    const earned = "earned" in badge && badge.earned === true;
+    const target = badge.requirementValue;
+    const current = "progress" in badge ? badge.progress : undefined;
+    return {
+        key: badge.link("self").href,
+        name: badge.name,
+        iconUrl: imageUrl(badge.iconUrl),
+        requirement: describeRequirement(badge.requirementType, target),
+        earned,
+        progress: !earned && typeof current === "number" && typeof target === "number"
+            && isKnownRequirement(badge.requirementType)
+            ? { current: Math.min(current, target), target }
+            : null,
     };
 }
