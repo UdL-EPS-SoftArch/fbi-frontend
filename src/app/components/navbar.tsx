@@ -26,6 +26,11 @@ const studentLinks: NavLink[] = [
     { href: "/me", label: "Profile" },
 ];
 
+/** Only students earn badges (FE-EST-27): administrators' attempts never compete. */
+const badgeLinks: NavLink[] = [
+    { href: "/me/badges", label: "Badges" },
+];
+
 const adminLinks: NavLink[] = [
     { href: "/admin", label: "Administration" },
 ];
@@ -65,6 +70,7 @@ export default function Navbar() {
     const links = [
         ...publicLinks,
         ...(isStudent(user) ? studentLinks : []),
+        ...(isStudent(user) && !isAdmin(user) ? badgeLinks : []),
         ...(isAdmin(user) ? adminLinks : []),
     ];
 
