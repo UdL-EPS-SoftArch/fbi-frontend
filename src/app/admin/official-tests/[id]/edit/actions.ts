@@ -41,6 +41,8 @@ export async function prepareOfficialTestEdits(id: string, edits: OfficialTestEd
                     return requireVersion(sameDetails(await storedDetails(), edit.previous), testEtag);
                 }
 
+                if (edit.kind === "order") return undefined;
+
                 checkId(edit.questionId);
                 if (edit.kind === "score") {
                     const { item, etag } = await questions.getVersionedItem(edit.questionId);
