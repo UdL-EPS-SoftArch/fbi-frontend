@@ -46,7 +46,8 @@ function record(page: Page) {
   const bodies: Promise<{ url: string; body: string }>[] = [];
   // Only finished requests: the production build leaves some link prefetches open.
   page.on('requestfinished', (request: Request) => {
-    bodies.push(request.response().then(async response => ({
+    // The page can close while Playwright is resolving a finished request's response.
+    bodies.push(request.response().catch(() => null).then(async response => ({
       url: request.url(),
       body: response ? await response.text().catch(() => '') : '',
     })));
