@@ -8,6 +8,7 @@ export type QuestionValues = {
 };
 
 export type OfficialTestEdit =
+    | { kind: "order"; questionIds: string[] }
     | { kind: "details"; previous: TestDetails; next: TestDetails }
     | { kind: "score"; questionId: string; previous: number; next: number }
     | { kind: "options"; questionId: string; answerId: string };

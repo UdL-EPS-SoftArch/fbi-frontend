@@ -46,7 +46,8 @@ function record(page: Page) {
   const bodies: Promise<{ url: string; body: string }>[] = [];
   // Only finished requests: the production build leaves some link prefetches open.
   page.on('requestfinished', (request: Request) => {
-    bodies.push(request.response().then(async response => ({
+    // The page can close while Playwright is resolving a finished request's response.
+    bodies.push(request.response().catch(() => null).then(async response => ({
       url: request.url(),
       body: response ? await response.text().catch(() => '') : '',
     })));
@@ -260,4 +261,9 @@ When(/^I answer "([^"]*)" and submit the test$/, async function (option: string)
 
 Then(/^the "([^"]*)" link should open the take page of the test$/, async function (name: string) {
   await expect(this.page.getByRole('link', { name, exact: true })).toHaveAttribute('href', `${this.takeTest}/take`);
+});
+
+Then('I see {string} as question {int} of {int}', async function (statement: string, position: number, total: number) {
+  await expect(this.page.getByRole('heading', { name: `Question ${position} of ${total}`, exact: true })).toBeVisible();
+  await expect(this.page.getByText(statement, { exact: true })).toBeVisible();
 });

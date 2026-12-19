@@ -62,6 +62,7 @@ export function OfficialTestEditor({
     const [validationError, setValidationError] = useState<ApiError | null>(null);
     const formId = useId();
     const [questions, setQuestions] = useState(initialQuestions);
+    const savedOrder = useRef(initialQuestions.map(question => question.id));
     const [optionValues, setOptionValues] = useState<Record<string, EditorOptions>>({});
     const optionDrafts = useRef(new Map<string, OptionDraft>());
     const defaultValues: FormValues = {
@@ -112,6 +113,9 @@ export function OfficialTestEditor({
                     saved.current.questions[questionKey(edit.questionId)].score = updated.score;
                     setQuestions(current => current.map(item =>
                         item.id === edit.questionId ? { ...item, score: updated.score } : item));
+                } else if (edit.kind === "order") {
+                    await questionService.reorderQuestions(id, edit.questionIds);
+                    savedOrder.current = edit.questionIds;
                 } else {
                     const draft = optionDrafts.current.get(edit.questionId)!;
                     const before = draft.saved;
@@ -186,6 +190,10 @@ export function OfficialTestEditor({
                     edits.push({ kind: "options", questionId, answerId });
                 }
             }
+            const questionIds = questions.map(question => question.id);
+            if (questionIds.some((questionId, index) => questionId !== savedOrder.current[index])) {
+                edits.push({ kind: "order", questionIds });
+            }
             if (edits.length === 0) {
                 setStatus("No changes to save.");
                 return;
@@ -245,10 +253,12 @@ export function OfficialTestEditor({
             const key = questionKey(change.id);
             optionDrafts.current.delete(change.id);
             clearOptionValues(change.id);
+            savedOrder.current = savedOrder.current.filter(id => id !== change.id);
             delete saved.current.questions[key];
             unregister(`questions.${key}`);
             setQuestions(current => current.filter(question => question.id !== change.id));
         } else if (change.kind === "add") {
+            savedOrder.current.push(change.question.id);
             const values = { score: change.question.score };
             const key = questionKey(change.question.id);
             saved.current.questions[key] = values;
@@ -302,6 +312,14 @@ export function OfficialTestEditor({
                             <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
                                                        subjectLocked={submittedCount > 0}/>
                             <QuestionList testId={id} questions={questions} disabled={blocked || pending !== null}
+                                          onMove={(from, to) => {
+                                              setStatus("");
+                                              setQuestions(current => {
+                                                  const next = [...current];
+                                                  [next[from], next[to]] = [next[to], next[from]];
+                                                  return next;
+                                              });
+                                          }}
                                           onChange={changeQuestions}
                                           scoreValue={question => grading[questionKey(question.id)]?.score ?? question.score}
                                           canAddQuestion={() => maximumScore(questions) < MAX_SCORE}

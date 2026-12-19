@@ -43,7 +43,7 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
         const questionService = new QuestionService(serverAuthProvider);
         const optionService = new AnswerOptionService(serverAuthProvider);
         const questions = [];
-        for await (const items of readPages(page => questionService.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
+        for await (const items of readPages(page => questionService.getQuestionsByTest(test, { page, size: 50, sort: ["orderIndex,asc", "id,asc"] }))) {
             questions.push(...await Promise.all(items.map(question => loadEditorQuestion(question, optionService))));
         }
 

@@ -283,3 +283,41 @@ Then('question {int} has answer options {string} in order', async function (ques
     await expect(group.getByRole('radio').nth(index)).toHaveAccessibleName(option);
   }
 });
+
+const moveButton = (page: Page, position: number, direction: string) =>
+  row(page, position).getByRole('button', { name: `Move ${direction}`, exact: true });
+
+When(/^I move question (\d+) (up|down)$/, async function (position: string, direction: string) {
+  await moveButton(this.page, Number(position), direction).click();
+});
+
+When(/^I use Tab and (Enter|Space) to move question (\d+) (up|down)$/,
+  async function (key: string, position: string, direction: string) {
+    const button = moveButton(this.page, Number(position), direction);
+    await expect(button).toBeEnabled();
+    for (let count = 0; count < 100; count++) {
+      if (await button.evaluate(element => element === document.activeElement)) break;
+      await this.page.keyboard.press('Tab');
+    }
+    await expect(button).toBeFocused();
+    await this.page.keyboard.press(key);
+  },
+);
+
+Then('the move up button for question {int} has focus', async function (position: number) {
+  await expect(moveButton(this.page, position, 'up')).toBeFocused();
+});
+
+Then('the first and last questions cannot move beyond the list', async function () {
+  await expect(moveButton(this.page, 1, 'up')).toBeDisabled();
+  await expect(list(this.page).getByRole('listitem').last().getByRole('button', { name: 'Move down' })).toBeDisabled();
+});
+
+When(/^I open the (custom|official) editor for the test to take$/, async function (kind: string) {
+  const section = kind === 'custom' ? '/my-tests' : '/admin/official-tests';
+  await this.page.goto(`http://localhost:3000${section}/${this.takeTest.split('/').at(-1)}/edit`);
+});
+
+Then('I see the saved test detail', async function () {
+  await expect(this.page).toHaveURL(`http://localhost:3000${this.takeTest}`);
+});
