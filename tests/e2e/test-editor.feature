@@ -313,3 +313,68 @@ Feature: Manage test questions
     And the first question's saved "score" should be "3"
     And the saved official test has a maximum score of 7
     And the submitted official attempts keep their saved scores
+
+  @question-reorder
+  Scenario: A student reorders a draft using the keyboard on a phone
+    Given I use a phone screen
+    And I am logged in as a student
+    And I open the custom test editor with two questions
+    When I click the button "Add question"
+    And I save the question statement "Third question"
+    Then question 3 is "Third question" and scores 1
+    And the first and last questions cannot move beyond the list
+    When I use Tab and Enter to move question 3 up
+    Then question 2 is "Third question" and scores 1
+    And the move up button for question 2 has focus
+    When I use Tab and Space to move question 2 down
+    Then question 3 is "Third question" and scores 1
+    When I use Tab and Enter to move question 3 up
+    Then the question list fits on the screen
+    When I click the button "Save draft"
+    Then I see the draft save confirmation
+    When I reload the page
+    Then question 1 is "First question" and scores 1
+    And question 2 is "Third question" and scores 1
+    And question 3 is "Second question" and scores 1
+
+  @question-reorder
+  Scenario Outline: An author saves a new order that students take
+    Given I use a desktop screen
+    And <fixture>
+    And I am logged in as <actor>
+    When I open the <kind> editor for the test to take
+    And I move question 2 up
+    Then question 1 is "Take question 2" and scores 1
+    When I move question 2 down
+    Then question 2 is "Take question 3" and scores 1
+    And question 3 is "Which planet is closest to the Sun?" and scores 1
+    And the question list fits on the screen
+    When I click the button "Save changes"
+    And <saved>
+    And I open the <kind> editor for the test to take
+    Then question 1 is "Take question 2" and scores 1
+    And question 2 is "Take question 3" and scores 1
+    And I am logged in as a student
+    When the student has started the test
+    Then I see "Take question 2" as question 1 of 5
+    When I go to question 2 from the question list
+    Then I see "Take question 3" as question 2 of 5
+
+    Examples:
+      | fixture                                          | actor            | kind     | saved                           |
+      | a published custom test with 5 questions by "demo" | a student        | custom   | I see the saved test detail     |
+      | a published official test with 5 questions        | an administrator | official | I should see "Changes saved."  |
+
+  @question-reorder
+  Scenario: Reordering an official test preserves an in-progress attempt
+    Given a published official test with 5 questions
+    And I am logged in as a student
+    And the student has started the test
+    And I am logged in as an administrator
+    When I open the official editor for the test to take
+    And I move question 2 up
+    And I save the official test edits
+    Then I should see "Changes saved."
+    When I am logged in as a student
+    And I open the take page of the test
+    Then I see "Which planet is closest to the Sun?" as question 1 of 5

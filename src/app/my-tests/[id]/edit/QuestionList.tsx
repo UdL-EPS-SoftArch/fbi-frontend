@@ -24,6 +24,7 @@ type Props<Q extends QuestionRow> = {
     testId: string;
     questions: Q[];
     onChange: (change: QuestionChange) => void;
+    onMove: (from: number, to: number) => void;
     disabled?: boolean;
     scoreValue?: (question: Q) => number;
     renderGrading?: (question: Q, disabled: boolean, index: number) => ReactNode;
@@ -38,7 +39,7 @@ type StatementEditor = { kind: "add" } | { kind: "edit"; question: QuestionRow; 
 
 export function QuestionList<Q extends QuestionRow>({
     testId, questions, onChange, disabled, scoreValue, renderGrading, renderOptions, isIncomplete, stageChanges,
-    canAddQuestion, onStatementDirtyChange,
+    canAddQuestion, onStatementDirtyChange, onMove,
 }: Props<Q>) {
     const fieldId = useId();
     const [editor, setEditor] = useState<StatementEditor | null>(null);
@@ -174,6 +175,23 @@ export function QuestionList<Q extends QuestionRow>({
                                 {renderGrading ? renderGrading(question, blocked, index) : <p className="break-words">{question.text}</p>}
                                 {renderOptions?.(question, blocked)}
                                 <div className="flex flex-wrap gap-2">
+                                    {([-1, 1] as const).map(offset => (
+                                        <Button key={offset} type="button" variant="outline" data-move={offset}
+                                                disabled={blocked || index + offset < 0 || index + offset >= rows.length}
+                                                onClick={event => {
+                                                    const card = event.currentTarget.closest("li");
+                                                    onMove(index, index + offset);
+                                                    requestAnimationFrame(() => {
+                                                        const preferred = card?.querySelector<HTMLButtonElement>(
+                                                            `button[data-move="${offset}"]:enabled`
+                                                        );
+                                                        const fallback = card?.querySelector<HTMLButtonElement>("button[data-move]:enabled");
+                                                        (preferred ?? fallback)?.focus();
+                                                    });
+                                                }}>
+                                            {offset < 0 ? "Move up" : "Move down"}
+                                        </Button>
+                                    ))}
                                     <Button type="button" variant="outline" disabled={blocked}
                                             onClick={event => void startEdit(question, event.currentTarget)}>Edit</Button>
                                     <Button type="button" variant="outline" disabled={blocked}

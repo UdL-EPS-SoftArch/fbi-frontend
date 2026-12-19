@@ -56,7 +56,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
     const { register, control, handleSubmit, reset, setValue, setError, setFocus,
         formState: { defaultValues, errors, isDirty, isSubmitting } } =
         useForm<EditorValues>({ defaultValues: { ...details, questions: initialQuestions } });
-    const { append, remove } = useFieldArray({ control, name: "questions" });
+    const { append, remove, move } = useFieldArray({ control, name: "questions" });
     const questions = useWatch({ control, name: "questions" });
     useUnsavedDraftWarning(isDraft && (isDirty || statementDirty));
     const detailPath = `/tests/${id}`;
@@ -167,7 +167,13 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 await new TestService(auth).updateTest(id, changes);
                 savedDetails.current = { ...savedDetails.current, ...changes };
             }
-            const questions = await persistQuestions(values.questions, new QuestionService(auth), new AnswerOptionService(auth));
+            const service = new QuestionService(auth);
+            const questions = await persistQuestions(values.questions, service, new AnswerOptionService(auth));
+            const storedOrder = [...savedQuestions.current.keys()];
+            if (questions.some((question, index) => question.id !== storedOrder[index])) {
+                await service.reorderQuestions(id, questions.map(question => question.id));
+                savedQuestions.current = new Map(questions.map(question => [question.id, question]));
+            }
             if (isDraft) {
                 reset({ ...savedDetails.current, questions });
                 setSaved(true);
@@ -259,6 +265,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
         <EditorTabs answerKey={<AnswerKey questions={answerKeyQuestions}/>}>
             {form}
             <QuestionList testId={id} questions={questions} onChange={changeQuestion} stageChanges={isDraft}
+                          onMove={(from, to) => { setSaved(false); move(from, to); }}
                           disabled={isSubmitting} onStatementDirtyChange={setStatementDirty}
                           canAddQuestion={() => maximumScore(savedQuestions.current.values()) < MAX_SCORE}
                           isIncomplete={question => isDraft && (question.options.length < 2 || !question.answerId)}
