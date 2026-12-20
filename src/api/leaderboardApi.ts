@@ -22,6 +22,15 @@ export class LeaderboardService extends HalService<Leaderboard> {
         return this.search("findBySubjectOrderByRankAsc", { subject: subject.uri ?? "" });
     }
 
+    /**
+     * Public: a page of a subject's current ranking (FE-COM-06), as last recalculated by the server. The
+     * backend answers it with the `leaderboardSummary` projection: only students, and only results that
+     * count (no custom tests, no retakes, no withdrawn tests).
+     */
+    getSubjectLeaderboard(subjectId: string, params?: PageParams): Promise<PageResult<LeaderboardSummary>> {
+        return this.search<LeaderboardSummary>("findBySubjectOrderByRankAsc", { subject: `/subjects/${subjectId}` }, params);
+    }
+
     /** Public: the top 5 of the global leaderboard (FE-COM-02). */
     async getGlobalSummary(): Promise<LeaderboardSummary[]> {
         const resource = await getHal("/leaderboardSummary", this.authProvider);
