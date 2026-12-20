@@ -36,7 +36,7 @@ Given('a published official test with a correct and a wrong option', async funct
     await create('/answerOptions', { optionText: `Yes ${number}`, isCorrect: true, orderIndex: 1, question: filler });
     await create('/answerOptions', { optionText: `No ${number}`, isCorrect: false, orderIndex: 2, question: filler });
   }
-  await create(test, { status: 'PUBLISHED', isPublic: true }, 'PATCH');
+  await create(`${test}?confirmed=true`, { status: 'PUBLISHED', isPublic: true }, 'PATCH');
   this.takePath = `${test}/take`;
 });
 

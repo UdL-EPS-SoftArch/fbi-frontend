@@ -34,9 +34,9 @@ Given('there are searchable tests in two subjects', { timeout: 90_000 }, async f
 
   // Published oldest to newest: B, A, custom. Popularity gives the opposite order of attempts: B 2, A 1, custom 0.
   const officialB = await createOfficialDraft(request, subjectB.uri, titles['official B']);
-  await adminApiRequest(request, officialB.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await adminApiRequest(request, `${officialB.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   const officialA = await createOfficialDraft(request, subjectA.uri, titles['official A']);
-  await adminApiRequest(request, officialA.uri, 'PATCH', {
+  await adminApiRequest(request, `${officialA.uri}?confirmed=true`, 'PATCH', {
     status: 'PUBLISHED', isPublic: true, difficulty: 'EASY', tags: ['matrices'],
   });
   await createCustomTest(request, subjectA.uri, titles['custom A'], { published: true });

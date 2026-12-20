@@ -37,7 +37,7 @@ async function createTest(request: APIRequestContext, author: string, testType: 
     await api(request, author, '/answerOptions', 'POST', { optionText: right, isCorrect: true, orderIndex: 1, question: question.uri });
     await api(request, author, '/answerOptions', 'POST', { optionText: wrong, isCorrect: false, orderIndex: 2, question: question.uri });
   }
-  await api(request, author, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await api(request, author, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   return test.uri as string;
 }
 

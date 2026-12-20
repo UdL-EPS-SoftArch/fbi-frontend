@@ -150,7 +150,7 @@ Given(/^an? (custom|official) test has a saved answer key$/, { timeout: 30_000 }
     if (index === 1) secondQuestionUri = question.uri;
   }
   if (official) {
-    await api(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+    await api(request, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
     const periods = await (await api(request, '/leaderboardPeriods')).json();
     const active = periods._embedded.leaderboardPeriods.find((period: { endsAt: string | null }) => !period.endsAt);
     const idOf = (uri: string) => Number(uri.split('/').at(-1));

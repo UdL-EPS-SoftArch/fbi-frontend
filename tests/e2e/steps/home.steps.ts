@@ -28,7 +28,7 @@ Given(/^"demo" has submitted a featured official test$/, { timeout: 30_000 }, as
   const title = `Home test ${suffix}`;
   const subjectResource = await createAdminResource(request, '/subjects', { name: subject });
   const test = await createOfficialDraft(request, subjectResource.uri, title);
-  await adminApiRequest(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await adminApiRequest(request, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   await createStudentAttempt(request, test.uri, {
     question: test.questions[0], selectedOption: test.optionsByQuestion[0][0],
   });

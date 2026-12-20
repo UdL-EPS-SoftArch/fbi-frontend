@@ -44,7 +44,7 @@ export function OfficialTestCard({ id, title, status: initialStatus }: Props) {
                     return;
                 }
             }
-            const published = await tests.publishOfficialTest(id);
+            const published = await tests.publishOfficialTest(id, confirmed);
             setStatus(published.status);
         } catch (failure) {
             const apiError = toApiError(failure);

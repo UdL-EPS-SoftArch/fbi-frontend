@@ -4,7 +4,7 @@ import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
 import type { CatalogQuery, CatalogTest, CustomTestInput, FeaturedTest, MyTest, Test, TestDetail, TestInput, TestStatus } from "@/types/test";
 import type { User } from "@/types/user";
-import { getHal, mergeHal, mergeHalArray, postHal } from "./halClient";
+import { getHal, mergeHal, mergeHalArray, patchHal, postHal } from "./halClient";
 import { HalService } from "./halService";
 
 type CustomTestEdit = { submittedAttemptCount: number } & Resource;
@@ -82,8 +82,15 @@ export class TestService extends HalService<Test> {
         return this.search("adminBySubject", { subject: subject.uri ?? subject.link("self").href, type: "OFFICIAL" }, params);
     }
 
-    publishOfficialTest(id: string): Promise<Test> {
-        return this.updateTest(id, { status: "PUBLISHED", isPublic: true });
+    /**
+     * Publishes an official draft (US-ADM-12). The backend refuses a draft that no administrator has validated
+     * with a 400 unless the request carries `confirmed=true`, sent once the administrator accepts the warning.
+     */
+    async publishOfficialTest(id: string, confirmed = false): Promise<Test> {
+        const path = `/tests/${id}`;
+        const changes = { status: "PUBLISHED", isPublic: true };
+        const resource = await patchHal(confirmed ? `${path}?confirmed=true` : path, changes, this.authProvider);
+        return mergeHal<Test>(resource ?? await getHal(path, this.authProvider));
     }
 
     // HAL links
