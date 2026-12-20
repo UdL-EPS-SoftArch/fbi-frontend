@@ -13,6 +13,9 @@ export type UserBadge = UserBadgeEntity & Resource;
 export interface MyBadgeEntity extends UserBadgeEntity {
     name: string;
     description?: string;
+    iconUrl?: string | null;
+    /** False once an administrator deactivates the badge: badges already earned are kept. */
+    badgeActive?: boolean;
 }
 
 export type MyBadge = MyBadgeEntity & Resource;

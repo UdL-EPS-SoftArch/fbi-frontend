@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DataTable, Given, Then, When } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import type { APIRequestContext, Page, Route } from 'playwright';
-import { API, adminApiRequest, createAdminResource, createOfficialDraft, createStudentAttempt } from '../support/admin-api.mjs';
+import { API, adminApiRequest, createAdminResource, createOfficialDraft, createStudentAttempt, studentApiRequest } from '../support/admin-api.mjs';
 
 type OfficialTestFixture = {
   subject: string;
@@ -17,8 +17,9 @@ type EditableQuestion = {
 
 declare module '@cucumber/cucumber' {
   interface World {
-    officialTestFixture: OfficialTestFixture;
+    officialTestFixture: OfficialTestFixture & { questions: string[] };
     editableQuestion: EditableQuestion;
+    officialTestAttempts: { uri: string; score: number }[];
   }
 }
 
@@ -128,8 +129,10 @@ Given(
     await adminApiRequest(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
     const [question] = test.questions;
     const [[firstOption, secondOption]] = test.optionsByQuestion;
+    this.officialTestAttempts = [];
     for (let attempt = 0; attempt < submitted; attempt++) {
-      await createStudentAttempt(request, test.uri, { question, selectedOption: firstOption });
+      const saved = await createStudentAttempt(request, test.uri, { question, selectedOption: firstOption });
+      this.officialTestAttempts.push({ uri: saved.uri, score: saved.score });
     }
     for (let attempt = 0; attempt < inProgress; attempt++) {
       await createStudentAttempt(request, test.uri);
@@ -171,6 +174,19 @@ When('I edit the official test', async function () {
   await expect(edit).toBeVisible();
   await edit.click();
   await expect(officialTestEditor(this.page)).toBeVisible();
+});
+
+When('I open the official test editor directly', async function () {
+  const id = this.officialTestFixture.uri.split('/').at(-1);
+  await this.page.goto(`http://localhost:3000/admin/official-tests/${id}/edit`);
+});
+
+Then('the submitted official attempts keep their saved scores', async function () {
+  expect(this.officialTestAttempts.length).toBeGreaterThan(0);
+  for (const { uri, score } of this.officialTestAttempts) {
+    const response = await studentApiRequest(this.page.request, uri);
+    expect(await response.json()).toMatchObject({ status: 'SUBMITTED', score });
+  }
 });
 
 Then('the editor should warn about {int} submitted attempts', async function (count: number) {

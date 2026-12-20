@@ -2,6 +2,7 @@ import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Question, QuestionInput } from "@/types/question";
 import type { Test } from "@/types/test";
+import { postHal } from "./halClient";
 import { HalService } from "./halService";
 
 export class QuestionService extends HalService<Question> {
@@ -19,6 +20,10 @@ export class QuestionService extends HalService<Question> {
         return this.replace(question, payload);
     }
     deleteQuestion(question: Question | string): Promise<void> { return this.remove(question); }
+
+    async reorderQuestions(testId: string, questionIds: string[]): Promise<void> {
+        await postHal("/question-reorders", { test: `/tests/${testId}`, questionIds: questionIds.map(Number) }, this.authProvider);
+    }
 
     // Backend searches (a test has no `questions` link)
     getQuestionsByTest(test: Test, params?: PageParams): Promise<PageResult<Question>> {

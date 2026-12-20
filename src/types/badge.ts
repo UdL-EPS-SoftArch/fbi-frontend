@@ -18,3 +18,18 @@ export interface BadgeEntity {
 }
 
 export type Badge = BadgeEntity & Resource;
+
+/**
+ * A row of `/badges/search/myProgress` (US-EST-28): active badges plus any badge the student has
+ * earned. `progress` is only sent for badges not earned yet whose requirement the server can measure.
+ */
+export interface BadgeProgressEntity {
+    name: string;
+    iconUrl?: string | null;
+    requirementType: BadgeRequirementType;
+    requirementValue?: number | null;
+    earned: boolean;
+    progress?: number;
+}
+
+export type BadgeProgress = BadgeProgressEntity & Resource;

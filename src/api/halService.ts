@@ -89,8 +89,8 @@ export abstract class HalService<T extends Resource> {
         return mergeHal<T>(resource ?? await getHal(path, this.authProvider));
     }
 
-    protected remove(target: Resource | string): Promise<void> {
-        return deleteHal(this.pathOf(target), this.authProvider);
+    protected remove(target: Resource | string, etag?: string): Promise<void> {
+        return deleteHal(this.pathOf(target), this.authProvider, etag);
     }
 
     /** Follows a single-valued HAL link (e.g. `test.subject`). */

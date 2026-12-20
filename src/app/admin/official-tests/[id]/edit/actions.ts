@@ -1,7 +1,6 @@
 "use server";
 
 import { unstable_rethrow } from "next/navigation";
-import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { TestService } from "@/api/testApi";
@@ -34,7 +33,6 @@ export async function prepareOfficialTestEdits(id: string, edits: OfficialTestEd
             return detailsOf(test, subject.uri ?? subject.link("self").href);
         };
         const questions = new QuestionService(serverAuthProvider);
-        const options = new AnswerOptionService(serverAuthProvider);
         const attempts = new TestAttemptService(serverAuthProvider);
         const [attemptCount, etags] = await Promise.all([
             attempts.countSubmittedRegularAttempts(`/tests/${id}`),
@@ -43,21 +41,18 @@ export async function prepareOfficialTestEdits(id: string, edits: OfficialTestEd
                     return requireVersion(sameDetails(await storedDetails(), edit.previous), testEtag);
                 }
 
+                if (edit.kind === "order") return undefined;
+
                 checkId(edit.questionId);
                 if (edit.kind === "score") {
                     const { item, etag } = await questions.getVersionedItem(edit.questionId);
                     return requireVersion(item.score === edit.previous, etag);
                 }
 
-                checkId(edit.next);
-                const { etag } = await options.getVersionedItem(edit.next);
-                const { items } = await options.getAnswerKey(`/questions/${edit.questionId}`, { size: 50 });
-                const correct = items.find(option => option.isCorrect);
-                return requireVersion(
-                    (correct ? edit.previous !== "" && correct.link("self").href.endsWith(`/${edit.previous}`) : !edit.previous)
-                        && items.some(option => option.link("self").href.endsWith(`/${edit.next}`)),
-                    etag,
-                );
+                const question = await questions.getQuestionById(edit.questionId);
+                const owner = await questions.getQuestionTest(question);
+                if (owner.uri !== test.uri) throw new ApiError({ status: 404 });
+                return undefined;
             })),
         ]);
         return { ok: true as const, attemptCount, etags };
