@@ -36,7 +36,7 @@ async function createTest(request: APIRequestContext, username: string, subjectU
     await api(request, username, '/answerOptions', 'POST', { optionText: 'No', isCorrect: false, orderIndex: 2, question: question.uri });
   }
   if (visibility !== 'draft') {
-    await api(request, username, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: visibility === 'public' });
+    await api(request, username, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: visibility === 'public' });
   }
   return { uri: test.uri, title };
 }

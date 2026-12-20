@@ -25,7 +25,7 @@ Given('the student has earned a new badge', { timeout: 30_000 }, async function 
   // Badges are awarded when a test is submitted, so the student submits an official test after it exists.
   const subject = await createAdminResource(request, '/subjects', { name: `Badge subject ${suffix}` });
   const official = await createOfficialDraft(request, subject.uri, `Badge test ${suffix}`);
-  await adminApiRequest(request, official.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await adminApiRequest(request, `${official.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   await createStudentAttempt(request, official.uri, {
     question: official.questions[0], selectedOption: official.optionsByQuestion[0][0],
   });

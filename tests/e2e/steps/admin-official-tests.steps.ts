@@ -126,7 +126,7 @@ Given(
   async function (submitted: number, inProgress: number) {
     const request = this.page.request as APIRequestContext;
     const test = await seedOfficialTest(request);
-    await adminApiRequest(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+    await adminApiRequest(request, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
     const [question] = test.questions;
     const [[firstOption, secondOption]] = test.optionsByQuestion;
     this.officialTestAttempts = [];
