@@ -98,13 +98,15 @@ When("I open the result of the student's attempt on that test", async function (
 
 const rows = (page: Page) => page.getByRole('table').getByRole('row').filter({ has: page.getByRole('rowheader') });
 
-Then(/^"([^"]*)" should have a subject score of (\d+)$/, async function (username: string, score: string) {
+Then(/^"([^"]*)" should have a subject score of (\d+)$/, async function (username: string, points: number) {
+  const score = String(points);
   const page: Page = this.page;
   const row = rows(page).filter({ has: page.getByRole('rowheader', { name: username, exact: true }) });
   await expect(row.getByRole('cell').last()).toHaveText(score);
 });
 
-Then(/^the leaderboard should only list "([^"]*)" with a subject score of (\d+)$/, async function (username: string, score: string) {
+Then(/^the leaderboard should only list "([^"]*)" with a subject score of (\d+)$/, async function (username: string, points: number) {
+  const score = String(points);
   const page: Page = this.page;
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).getByRole('rowheader')).toHaveText(username);
