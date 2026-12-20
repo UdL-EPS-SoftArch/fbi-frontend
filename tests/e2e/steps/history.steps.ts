@@ -31,7 +31,7 @@ Given('{string} has submitted an official test and then a practice test', { time
   const subject = await createAdminResource(request, '/subjects', { name: this.historySubject });
 
   const official = await createOfficialDraft(request, subject.uri, `History official ${stamp}`);
-  await adminApiRequest(request, official.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await adminApiRequest(request, `${official.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   const practice = await createCustomTest(request, subject.uri, `History practice ${stamp}`, { published: true });
   this.historyTests = {
     official: { ...official, title: `History official ${stamp}` },
