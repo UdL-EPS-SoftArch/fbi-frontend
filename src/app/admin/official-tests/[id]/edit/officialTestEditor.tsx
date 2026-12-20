@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { AnswerOptionService } from "@/api/answerOptionApi";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
@@ -12,9 +12,8 @@ import { ConfirmDialog } from "@/components/common/confirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { AnswerOptionsEditor } from "@/components/test-editor/answerOptionsEditor";
+import { maximumScore, MAX_SCORE, QuestionScore, scoreRules } from "@/components/test-editor/questionScore";
 import { saveEditorOptions, stageOptionChange, type EditorOptions, type OptionChange, type OptionDraft } from "@/lib/editorOptions";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
@@ -63,6 +62,7 @@ export function OfficialTestEditor({
     const [validationError, setValidationError] = useState<ApiError | null>(null);
     const formId = useId();
     const [questions, setQuestions] = useState(initialQuestions);
+    const savedOrder = useRef(initialQuestions.map(question => question.id));
     const [optionValues, setOptionValues] = useState<Record<string, EditorOptions>>({});
     const optionDrafts = useRef(new Map<string, OptionDraft>());
     const defaultValues: FormValues = {
@@ -71,7 +71,8 @@ export function OfficialTestEditor({
     };
     const saved = useRef(defaultValues);
     const form = useForm({ defaultValues });
-    const { register, handleSubmit, reset, setValue, unregister, setError: setFieldError, formState: { errors } } = form;
+    const { register, control, handleSubmit, reset, setValue, unregister, setError: setFieldError, formState: { errors } } = form;
+    const grading = useWatch({ control, name: "questions" });
     const redirectForError = useApiErrorRedirect();
     const [savedTitle, setSavedTitle] = useState(details.title);
     const [submittedCount, setSubmittedCount] = useState(attemptCount);
@@ -112,6 +113,9 @@ export function OfficialTestEditor({
                     saved.current.questions[questionKey(edit.questionId)].score = updated.score;
                     setQuestions(current => current.map(item =>
                         item.id === edit.questionId ? { ...item, score: updated.score } : item));
+                } else if (edit.kind === "order") {
+                    await questionService.reorderQuestions(id, edit.questionIds);
+                    savedOrder.current = edit.questionIds;
                 } else {
                     const draft = optionDrafts.current.get(edit.questionId)!;
                     const before = draft.saved;
@@ -158,6 +162,8 @@ export function OfficialTestEditor({
 
     function submit(values: FormValues) {
         if (pending) return;
+        const proposed = questions.map(question => ({ ...question, score: values.questions[questionKey(question.id)].score }));
+        if (maximumScore(proposed) > MAX_SCORE) return;
         return runSave(async () => {
             const edits: OfficialTestEdit[] = [];
             const nextDetails = values.details;
@@ -169,7 +175,12 @@ export function OfficialTestEditor({
                 const key = questionKey(questionId);
                 const { score } = values.questions[key];
                 const previous = saved.current.questions[key];
-                if (score !== previous.score) edits.push({ kind: "score", questionId, previous: previous.score, next: score });
+                if (score !== previous.score) {
+                    const edit: OfficialTestEdit = { kind: "score", questionId, previous: previous.score, next: score };
+                    // Bound the intermediate totals while the API commits scores one question at a time.
+                    if (score < previous.score) edits.unshift(edit);
+                    else edits.push(edit);
+                }
                 const draft = optionDrafts.current.get(questionId);
                 const answerId = optionValues[questionId]?.answerId ?? "";
                 if (draft && (draft.writes.length || answerId !== draft.saved.answerId)) {
@@ -178,6 +189,10 @@ export function OfficialTestEditor({
                     }
                     edits.push({ kind: "options", questionId, answerId });
                 }
+            }
+            const questionIds = questions.map(question => question.id);
+            if (questionIds.some((questionId, index) => questionId !== savedOrder.current[index])) {
+                edits.push({ kind: "order", questionIds });
             }
             if (edits.length === 0) {
                 setStatus("No changes to save.");
@@ -238,10 +253,12 @@ export function OfficialTestEditor({
             const key = questionKey(change.id);
             optionDrafts.current.delete(change.id);
             clearOptionValues(change.id);
+            savedOrder.current = savedOrder.current.filter(id => id !== change.id);
             delete saved.current.questions[key];
             unregister(`questions.${key}`);
             setQuestions(current => current.filter(question => question.id !== change.id));
         } else if (change.kind === "add") {
+            savedOrder.current.push(change.question.id);
             const values = { score: change.question.score };
             const key = questionKey(change.question.id);
             saved.current.questions[key] = values;
@@ -295,32 +312,28 @@ export function OfficialTestEditor({
                             <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
                                                        subjectLocked={submittedCount > 0}/>
                             <QuestionList testId={id} questions={questions} disabled={blocked || pending !== null}
+                                          onMove={(from, to) => {
+                                              setStatus("");
+                                              setQuestions(current => {
+                                                  const next = [...current];
+                                                  [next[from], next[to]] = [next[to], next[from]];
+                                                  return next;
+                                              });
+                                          }}
                                           onChange={changeQuestions}
+                                          scoreValue={question => grading[questionKey(question.id)]?.score ?? question.score}
+                                          canAddQuestion={() => maximumScore(questions) < MAX_SCORE}
                                           isIncomplete={question => {
                                               const value = optionValues[question.id] ?? question;
                                               return isDraft && (value.options.length < 2 || !value.answerId);
                                           }}
                                           renderGrading={(question, disabled) => {
                                 const key = questionKey(question.id);
-                                const scoreId = `${formId}-score-${question.id}`;
-                                const scoreError = errors.questions?.[key]?.score;
                                 return (
                                     <fieldset key={question.id} className="grid min-w-0 gap-4">
                                         <legend className="max-w-full break-words px-1 font-semibold">{question.text}</legend>
-                                        <div className="grid max-w-36 gap-2">
-                                            <Label htmlFor={scoreId}>Score</Label>
-                                            <Input id={scoreId} type="number" min={0} max={2147483647} step={1}
-                                                   aria-invalid={Boolean(scoreError)}
-                                                   aria-describedby={scoreError ? `${scoreId}-error` : undefined}
-                                                   {...register(`questions.${key}.score`, {
-                                                       valueAsNumber: true,
-                                                       validate: value => (Number.isInteger(value) && value >= 0 && value <= 2147483647)
-                                                           || "Enter a non-negative whole number up to 2,147,483,647.",
-                                                   })}/>
-                                            {scoreError && <p id={`${scoreId}-error`} className="text-sm text-danger-text">
-                                                {scoreError.message}
-                                            </p>}
-                                        </div>
+                                        <QuestionScore field={register(`questions.${key}.score`, scoreRules)}
+                                                       error={errors.questions?.[key]?.score?.message}/>
                                         <AnswerOptionsEditor value={optionValues[question.id] ?? question}
                                                              disabled={disabled}
                                                              onChange={change => changeOptions(question, change)}/>

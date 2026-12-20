@@ -31,7 +31,12 @@ const STANDING: Record<Exclude<ResultStanding, null>, string> = {
     counts: "Counts for the leaderboard",
     "practice-retake": "Practice retake – doesn't change your leaderboard score",
     validation: "Validation – not competitive",
-    withdrawn: "This test has been withdrawn: the result won't count unless the test is published again.",
+    withdrawn: "Test withdrawn – not counting",
+};
+
+/** Only some standings need more than their label. */
+const STANDING_DETAIL: Partial<Record<Exclude<ResultStanding, null>, string>> = {
+    withdrawn: "Your result is kept, but it won't count for any leaderboard unless the test is published again.",
 };
 
 /** `null` when the resource is no longer visible to the user (for example, a withdrawn test). */
@@ -133,7 +138,14 @@ function Results({ view }: { view: AttemptResultView }) {
                         {personalBestText(view.personalBest, view.maxScore)}
                     </p>
                 )}
-                {view.standing && <p className="text-xl">{STANDING[view.standing]}</p>}
+                {view.standing && (
+                    <div className="flex flex-col gap-1">
+                        <p className="text-xl">{STANDING[view.standing]}</p>
+                        {STANDING_DETAIL[view.standing] && (
+                            <p className="text-base text-text-2">{STANDING_DETAIL[view.standing]}</p>
+                        )}
+                    </div>
+                )}
             </section>
 
             {view.badges.length > 0 && (

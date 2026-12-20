@@ -67,6 +67,13 @@ async function loadTakeTest(id: string, user: User): Promise<TakePageView | null
         attempt ? loadAnswers(attempt) : null,
         attempt ? null : loadRetake(test, `/tests/${id}`, user),
     ]);
+    if (attempt?.questionIds) {
+        const byId = new Map(view.questions.map(question => [question.id, question]));
+        view.questions = attempt.questionIds.flatMap(id => {
+            const question = byId.get(String(id));
+            return question ? [question] : [];
+        });
+    }
     return {
         test: view,
         retake,

@@ -34,8 +34,10 @@ Then(/^that badge should show "([^"]*)" without progress$/, async function (requ
   await expect(card.getByText(/^Progress:/)).toHaveCount(0);
 });
 
+/** Shared by the My badges and All badges lists ("Hidden", "Earned"). */
 Then(/^the new badge should be marked "([^"]*)"$/, async function (label: string) {
-  const card = badgeCard(this.page, this.earnedBadge.name);
+  const card = this.page.getByRole('listitem')
+    .filter({ has: this.page.getByRole('heading', { name: this.earnedBadge.name, exact: true }) });
   await expect(card.getByText(label, { exact: true })).toBeVisible();
   await expect(card.getByText(/^Progress:/)).toHaveCount(0);
 });

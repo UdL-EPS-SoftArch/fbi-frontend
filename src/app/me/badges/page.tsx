@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
 import { type EarnedBadgeView, toEarnedBadgeView } from "@/lib/mappers/badges";
 import { BadgeIcon, BadgesHeader } from "./badgesHeader";
+import { VisibilitySwitch } from "./visibilitySwitch";
 
 export const metadata: Metadata = { title: "My badges" };
 
@@ -58,6 +59,8 @@ export default async function MyBadgesPage() {
                                 {!badge.stillAwarded && (
                                     <p className="text-sm text-yellow-arcade">No longer awarded to new players</p>
                                 )}
+                                <VisibilitySwitch userBadgeId={badge.userBadgeId} badgeName={badge.name}
+                                    initiallyVisible={badge.visible}/>
                             </div>
                         </li>
                     ))}

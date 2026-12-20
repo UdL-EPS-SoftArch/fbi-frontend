@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -11,6 +11,7 @@ import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerK
 import { AnswerOptionsEditor } from "@/components/test-editor/answerOptionsEditor";
 import { saveEditorOptions, stageOptionChange, type OptionChange, type OptionDraft } from "@/lib/editorOptions";
 import { EditorTabs } from "@/components/test-editor/editorTabs";
+import { isValidScore, maximumScore, MAX_SCORE, QuestionScore, scoreRules } from "@/components/test-editor/questionScore";
 import { questionRow } from "@/types/question";
 import { useUnsavedDraftWarning } from "@/lib/useUnsavedDraftWarning";
 import { QuestionList, type QuestionChange } from "./QuestionList";
@@ -42,6 +43,7 @@ type Props = {
 
 export function CustomTestEditor({ id, details, subjectChoices, submittedAttemptCount, initialQuestions, isDraft }: Props) {
     const router = useRouter();
+    const formId = useId();
     const redirectOnError = useApiErrorRedirect();
     const [error, setApiError] = useState<ApiError | null>(null);
     const retryIn = useRetryCountdown(error);
@@ -52,13 +54,17 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
     const [saved, setSaved] = useState(false);
     const [statementDirty, setStatementDirty] = useState(false);
     const { register, control, handleSubmit, reset, setValue, setError, setFocus,
-        formState: { errors, isDirty, isSubmitting } } =
+        formState: { defaultValues, errors, isDirty, isSubmitting } } =
         useForm<EditorValues>({ defaultValues: { ...details, questions: initialQuestions } });
-    const { append, remove } = useFieldArray({ control, name: "questions" });
+    const { append, remove, move } = useFieldArray({ control, name: "questions" });
     const questions = useWatch({ control, name: "questions" });
     useUnsavedDraftWarning(isDraft && (isDirty || statementDirty));
     const detailPath = `/tests/${id}`;
     const failures = error?.publicationRequirements?.filter(requirement => !requirement.passed) ?? [];
+    const answerKeyQuestions = questions.map(question => isValidScore(question.score) ? question : {
+        ...question,
+        score: defaultValues?.questions?.find(saved => saved?.id === question.id)?.score ?? 1,
+    });
 
     function changeQuestion(change: QuestionChange) {
         setSaved(false);
@@ -92,23 +98,40 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
 
     async function persistQuestions(current: EditorQuestion[], service: QuestionService, options: AnswerOptionService) {
         const persisted = savedQuestions.current;
-        const next: EditorQuestion[] = [];
-        for (const [index, question] of current.entries()) {
+        const kept = new Set(current.map(question => question.id));
+        const removed = Array.from(persisted.values()).filter(question => !kept.has(question.id));
+        async function removeQuestions() {
+            for (const question of removed) {
+                if (!persisted.has(question.id)) continue;
+                await service.deleteQuestion(question.id);
+                persisted.delete(question.id);
+            }
+        }
+        if (maximumScore(current) + maximumScore(removed) > MAX_SCORE) await removeQuestions();
+
+        const next = [...current];
+        const decreases = ([, question]: [number, EditorQuestion]) => question.score < (persisted.get(question.id)?.score ?? 0);
+        const ordered = Array.from(current.entries()).sort((left, right) => Number(decreases(right)) - Number(decreases(left)));
+        for (const [index, question] of ordered) {
             const previous = persisted.get(question.id);
             const draft = optionDrafts.current.get(question.id);
             let updated = question;
             if (!previous) {
-                const created = await service.createQuestion({ test: `/tests/${id}`, questionText: question.text });
+                const created = await service.createQuestion({ test: `/tests/${id}`, questionText: question.text, score: question.score });
                 updated = { ...question, ...questionRow(created) };
                 if (draft) {
                     optionDrafts.current.delete(question.id);
                     optionDrafts.current.set(updated.id, draft);
                 }
                 setValue(`questions.${index}`, updated, { shouldDirty: true });
-            } else if (question.text !== previous.text) {
-                const version = await getQuestionEditVersion(question.id, previous.text);
+            } else if (question.text !== previous.text || question.score !== previous.score) {
+                const version = await getQuestionEditVersion(question.id, previous.text, previous.score);
                 if (!version.ok) throw new ApiError(version);
-                const edited = await service.updateQuestion(question.id, { questionText: question.text }, version.etag);
+                const changes = {
+                    ...(question.text !== previous.text && { questionText: question.text }),
+                    ...(question.score !== previous.score && { score: question.score }),
+                };
+                const edited = await service.updateQuestion(question.id, changes, version.etag);
                 updated = { ...question, ...questionRow(edited) };
             }
             if (draft) {
@@ -119,20 +142,14 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 setValue(`questions.${index}`, updated, { shouldDirty: true });
             }
             persisted.set(updated.id, updated);
-            next.push(updated);
+            next[index] = updated;
         }
-
-        const kept = new Set(next.map(question => question.id));
-        for (const questionId of persisted.keys()) {
-            if (kept.has(questionId)) continue;
-            await service.deleteQuestion(questionId);
-            persisted.delete(questionId);
-        }
+        await removeQuestions();
         return next;
     }
 
     async function save(values: EditorValues) {
-        if (saving.current) return;
+        if (saving.current || maximumScore(values.questions) > MAX_SCORE) return;
         saving.current = true;
         setApiError(null);
         setSaved(false);
@@ -150,7 +167,13 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 await new TestService(auth).updateTest(id, changes);
                 savedDetails.current = { ...savedDetails.current, ...changes };
             }
-            const questions = await persistQuestions(values.questions, new QuestionService(auth), new AnswerOptionService(auth));
+            const service = new QuestionService(auth);
+            const questions = await persistQuestions(values.questions, service, new AnswerOptionService(auth));
+            const storedOrder = [...savedQuestions.current.keys()];
+            if (questions.some((question, index) => question.id !== storedOrder[index])) {
+                await service.reorderQuestions(id, questions.map(question => question.id));
+                savedQuestions.current = new Map(questions.map(question => [question.id, question]));
+            }
             if (isDraft) {
                 reset({ ...savedDetails.current, questions });
                 setSaved(true);
@@ -169,7 +192,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
     }
 
     const form = (
-        <form aria-labelledby="custom-test-editor" noValidate onSubmit={event => void handleSubmit(save)(event)}
+        <form id={formId} aria-labelledby="custom-test-editor" noValidate onSubmit={event => void handleSubmit(save)(event)}
               className="grid min-w-0 gap-5">
             {submittedAttemptCount > 0 && (
                 <p className="border-l-4 border-yellow-arcade bg-surface-1 p-4 text-yellow-arcade">
@@ -239,11 +262,21 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
         </form>
     );
     return (
-        <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
+        <EditorTabs answerKey={<AnswerKey questions={answerKeyQuestions}/>}>
             {form}
             <QuestionList testId={id} questions={questions} onChange={changeQuestion} stageChanges={isDraft}
+                          onMove={(from, to) => { setSaved(false); move(from, to); }}
                           disabled={isSubmitting} onStatementDirtyChange={setStatementDirty}
+                          canAddQuestion={() => maximumScore(savedQuestions.current.values()) < MAX_SCORE}
                           isIncomplete={question => isDraft && (question.options.length < 2 || !question.answerId)}
+                          renderGrading={(question, disabled, index) => (
+                              <>
+                                  <p className="break-words">{question.text}</p>
+                                  <QuestionScore form={formId} disabled={disabled}
+                                                 field={register(`questions.${index}.score`, scoreRules)}
+                                                 error={errors.questions?.[index]?.score?.message}/>
+                              </>
+                          )}
                           renderOptions={(question, disabled) => (
                               <AnswerOptionsEditor value={question} disabled={disabled}
                                                    onChange={change => changeOptions(question, change)}/>

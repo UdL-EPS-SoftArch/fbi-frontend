@@ -31,7 +31,7 @@ async function loadEditor(id: string, username: string) {
 
     async function loadQuestions() {
         const result: EditorQuestion[] = [];
-        for await (const items of readPages(page => questions.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
+        for await (const items of readPages(page => questions.getQuestionsByTest(test, { page, size: 50, sort: ["orderIndex,asc", "id,asc"] }))) {
             result.push(...await Promise.all(items.map(question => loadEditorQuestion(question, options))));
         }
         return result;

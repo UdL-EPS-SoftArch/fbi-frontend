@@ -37,7 +37,7 @@ async function createTest(request: APIRequestContext, author: string, testType: 
     await api(request, author, '/answerOptions', 'POST', { optionText: right, isCorrect: true, orderIndex: 1, question: question.uri });
     await api(request, author, '/answerOptions', 'POST', { optionText: wrong, isCorrect: false, orderIndex: 2, question: question.uri });
   }
-  await api(request, author, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await api(request, author, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   return test.uri as string;
 }
 
@@ -46,7 +46,8 @@ function record(page: Page) {
   const bodies: Promise<{ url: string; body: string }>[] = [];
   // Only finished requests: the production build leaves some link prefetches open.
   page.on('requestfinished', (request: Request) => {
-    bodies.push(request.response().then(async response => ({
+    // The page can close while Playwright is resolving a finished request's response.
+    bodies.push(request.response().catch(() => null).then(async response => ({
       url: request.url(),
       body: response ? await response.text().catch(() => '') : '',
     })));
@@ -281,4 +282,9 @@ When('I continue the test from my history', async function () {
     .filter({ hasText: await testTitle(this.page, this.takeTest) })
     .getByRole('link', { name: 'Continue', exact: true }).click();
   await expect(this.page).toHaveURL(`${APP}${this.takeTest}/take`);
+});
+
+Then('I see {string} as question {int} of {int}', async function (statement: string, position: number, total: number) {
+  await expect(this.page.getByRole('heading', { name: `Question ${position} of ${total}`, exact: true })).toBeVisible();
+  await expect(this.page.getByText(statement, { exact: true })).toBeVisible();
 });

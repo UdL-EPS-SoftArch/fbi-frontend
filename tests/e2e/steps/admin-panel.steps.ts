@@ -49,7 +49,7 @@ Given('there are open and closed reports about content and the platform', { time
   const reportedTest = await createOfficialDraft(request, subject.uri, `Reported test ${stamp}`);
   const questionTest = await createOfficialDraft(request, subject.uri, `Reported question test ${stamp}`);
   for (const test of [reportedTest, questionTest]) {
-    await adminApiRequest(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+    await adminApiRequest(request, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   }
 
   const createReport = (reason: string, relations = {}) =>
