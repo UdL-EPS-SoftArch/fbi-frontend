@@ -263,6 +263,27 @@ Then(/^the "([^"]*)" link should open the take page of the test$/, async functio
   await expect(this.page.getByRole('link', { name, exact: true })).toHaveAttribute('href', `${this.takeTest}/take`);
 });
 
+const testTitle = async (page: Page, testUri: string) => (await api(page.request, 'demo', testUri)).title as string;
+
+Then(/^the "In progress" section should list the test with "Continue" opening its take page$/, async function () {
+  const item = this.page.getByRole('region', { name: 'In progress' }).getByRole('listitem')
+    .filter({ hasText: await testTitle(this.page, this.takeTest) });
+  await expect(item).toHaveCount(1);
+  await expect(item.getByRole('link', { name: 'Continue', exact: true })).toHaveAttribute('href', `${this.takeTest}/take`);
+});
+
+Then('the submitted attempts should not list the test', async function () {
+  const submitted = this.page.getByRole('list', { name: 'Submitted attempts' });
+  await expect(submitted.getByRole('link', { name: await testTitle(this.page, this.takeTest), exact: true })).toHaveCount(0);
+});
+
+When('I continue the test from my history', async function () {
+  await this.page.getByRole('region', { name: 'In progress' }).getByRole('listitem')
+    .filter({ hasText: await testTitle(this.page, this.takeTest) })
+    .getByRole('link', { name: 'Continue', exact: true }).click();
+  await expect(this.page).toHaveURL(`${APP}${this.takeTest}/take`);
+});
+
 Then('I see {string} as question {int} of {int}', async function (statement: string, position: number, total: number) {
   await expect(this.page.getByRole('heading', { name: `Question ${position} of ${total}`, exact: true })).toBeVisible();
   await expect(this.page.getByText(statement, { exact: true })).toBeVisible();

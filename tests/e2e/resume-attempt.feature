@@ -17,6 +17,15 @@ Feature: Continue an unfinished attempt
     And "Venus" should be selected
     And I should see the progress "1 of 5 answered"
 
+  Scenario: My history shows the attempt in progress apart from the submitted ones
+    Given I choose "Venus"
+    And I should see the answer status "Saved"
+    When I visit "/me/history"
+    Then the "In progress" section should list the test with "Continue" opening its take page
+    And the submitted attempts should not list the test
+    When I continue the test from my history
+    Then "Venus" should be selected
+
   Scenario: An abandoned attempt is not graded and can't be continued
     Given the attempt is finished on the server
     When I open the results page of that attempt
