@@ -36,7 +36,7 @@ Feature: Test detail page
     Then the "Continue" link should open the take page
     Given "demo" submits that attempt
     When I reload the page
-    Then the "Start" link should open the take page
+    Then the "Retake" link should open the take page
     And I should see "Attempts: 1 · Best: 0 / 10"
 
   Scenario: Another author’s draft test is not available

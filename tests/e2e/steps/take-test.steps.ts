@@ -37,7 +37,7 @@ async function createTest(request: APIRequestContext, author: string, testType: 
     await api(request, author, '/answerOptions', 'POST', { optionText: right, isCorrect: true, orderIndex: 1, question: question.uri });
     await api(request, author, '/answerOptions', 'POST', { optionText: wrong, isCorrect: false, orderIndex: 2, question: question.uri });
   }
-  await api(request, author, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await api(request, author, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   return test.uri as string;
 }
 
@@ -46,7 +46,8 @@ function record(page: Page) {
   const bodies: Promise<{ url: string; body: string }>[] = [];
   // Only finished requests: the production build leaves some link prefetches open.
   page.on('requestfinished', (request: Request) => {
-    bodies.push(request.response().then(async response => ({
+    // The page can close while Playwright is resolving a finished request's response.
+    bodies.push(request.response().catch(() => null).then(async response => ({
       url: request.url(),
       body: response ? await response.text().catch(() => '') : '',
     })));
@@ -75,8 +76,13 @@ Given(/^a published custom test with 5 questions by "([^"]*)"$/, async function 
 Given('the student has started the test', async function () {
   this.received = record(this.page);
   await this.page.goto(`${APP}${this.takeTest}/take`);
-  await this.page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(this.page.getByRole('radio').first()).toBeVisible();
+  await this.page.getByRole('button', { name: /^(Start|Retake)$/ }).click();
+  // Retaking an official test asks first (FE-EST-49).
+  const confirm = this.page.getByRole('dialog').getByRole('button', { name: 'Start retake', exact: true });
+  const radio = this.page.getByRole('radio').first();
+  await expect(confirm.or(radio)).toBeVisible();
+  if (await confirm.isVisible()) await confirm.click();
+  await expect(radio).toBeVisible();
   // Kept now: once the test is withdrawn the student can no longer find attempts by test.
   [this.attempt] = (await myAttempts(this.page.request, this.takeTest)).filter(item => item.status === 'IN_PROGRESS');
 });
@@ -227,4 +233,58 @@ Then('I should see that I earned the new badge', async function () {
 
 Then(/^I should see the links "([^"]*)", "([^"]*)" and "([^"]*)"$/, async function (first: string, second: string, third: string) {
   for (const name of [first, second, third]) await expect(this.page.getByRole('link', { name, exact: true })).toBeVisible();
+});
+
+// Retake (FE-EST-49)
+
+When('I open the page of the test', async function () {
+  await this.page.goto(`${APP}${this.takeTest}`);
+});
+
+When('I open the take page of the test', async function () {
+  await this.page.goto(`${APP}${this.takeTest}/take`);
+});
+
+Then('I should be on the take page of the test', async function () {
+  await expect(this.page).toHaveURL(`${APP}${this.takeTest}/take`);
+});
+
+When(/^I answer "([^"]*)" and submit the test$/, async function (option: string) {
+  await this.page.getByRole('radio', { name: option, exact: true }).click();
+  await expect(this.page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await this.page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await this.page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(this.page).toHaveURL(/\/attempts\/\d+$/);
+});
+
+// Continue an unfinished attempt (FE-EST-45)
+
+Then(/^the "([^"]*)" link should open the take page of the test$/, async function (name: string) {
+  await expect(this.page.getByRole('link', { name, exact: true })).toHaveAttribute('href', `${this.takeTest}/take`);
+});
+
+const testTitle = async (page: Page, testUri: string) => (await api(page.request, 'demo', testUri)).title as string;
+
+Then(/^the "In progress" section should list the test with "Continue" opening its take page$/, async function () {
+  const item = this.page.getByRole('region', { name: 'In progress' }).getByRole('listitem')
+    .filter({ hasText: await testTitle(this.page, this.takeTest) });
+  await expect(item).toHaveCount(1);
+  await expect(item.getByRole('link', { name: 'Continue', exact: true })).toHaveAttribute('href', `${this.takeTest}/take`);
+});
+
+Then('the submitted attempts should not list the test', async function () {
+  const submitted = this.page.getByRole('list', { name: 'Submitted attempts' });
+  await expect(submitted.getByRole('link', { name: await testTitle(this.page, this.takeTest), exact: true })).toHaveCount(0);
+});
+
+When('I continue the test from my history', async function () {
+  await this.page.getByRole('region', { name: 'In progress' }).getByRole('listitem')
+    .filter({ hasText: await testTitle(this.page, this.takeTest) })
+    .getByRole('link', { name: 'Continue', exact: true }).click();
+  await expect(this.page).toHaveURL(`${APP}${this.takeTest}/take`);
+});
+
+Then('I see {string} as question {int} of {int}', async function (statement: string, position: number, total: number) {
+  await expect(this.page.getByRole('heading', { name: `Question ${position} of ${total}`, exact: true })).toBeVisible();
+  await expect(this.page.getByText(statement, { exact: true })).toBeVisible();
 });

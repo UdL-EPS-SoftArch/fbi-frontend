@@ -18,10 +18,23 @@ export type TakeTestView = {
 
 export type QuestionWithOptions = { question: Question; options: AnswerOption[] };
 
+/**
+ * Set when the user already submitted the test, so a new attempt is a retake (FE-EST-49). Only an
+ * official retake changes nothing in the leaderboard, so only then is `leaderboardScore` shown.
+ */
+export type RetakeView = {
+    official: boolean;
+    /** Score of the attempt that counts (the first one); `null` when none counts now. */
+    leaderboardScore: number | null;
+    maxScore: number;
+};
+
 /** The attempt in progress: its id, whether the test was withdrawn, and the stored answers by question id. */
 export type TakeAttemptView = {
     id: string;
     withdrawn: boolean;
+    /** An administrator's run (FE-ADM-15): as stored by the backend, it never counts. */
+    validation: boolean;
     answers: Record<string, { answerId: string; optionId: string }>;
 };
 

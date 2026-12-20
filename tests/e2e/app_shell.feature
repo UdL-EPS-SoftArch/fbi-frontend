@@ -8,7 +8,7 @@ Feature: Application shell, navigation and session restore
     Then the main navigation should show:
       | Home | Subjects | Catalog | Leaderboards |
     And the main navigation should not show:
-      | My tests | History | Profile | Administration |
+      | My tests | History | Badges | Profile | Administration |
     And the footer should show:
       | How It Works | Ranking criteria | Terms of Use | Privacy Policy | Report a Problem |
 
@@ -17,7 +17,7 @@ Feature: Application shell, navigation and session restore
     When I enter "demo" and "password"
     Then I should see the user page for "demo"
     And the main navigation should show:
-      | Home | Subjects | Catalog | Leaderboards | My tests | History | Profile |
+      | Home | Subjects | Catalog | Leaderboards | My tests | History | Badges | Profile |
     And the main navigation should not show:
       | Administration |
 
@@ -27,6 +27,8 @@ Feature: Application shell, navigation and session restore
     Then I should see the user page for "admin"
     And the main navigation should show:
       | Home | Subjects | Catalog | Leaderboards | My tests | History | Profile | Administration |
+    And the main navigation should not show:
+      | Badges |
 
   Scenario: The session is restored when the page is reloaded
     Given I open the login page

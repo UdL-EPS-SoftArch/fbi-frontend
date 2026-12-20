@@ -10,7 +10,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
-import { CustomQuestionList } from "./QuestionList";
 import { CustomTestEditor } from "./customTestEditor";
 
 export default async function EditCustomTestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -44,12 +43,13 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
         const questionService = new QuestionService(serverAuthProvider);
         const optionService = new AnswerOptionService(serverAuthProvider);
         const questions = [];
-        for await (const items of readPages(page => questionService.getQuestionsByTest(test, { page, size: 50, sort: ["id,asc"] }))) {
+        for await (const items of readPages(page => questionService.getQuestionsByTest(test, { page, size: 50, sort: ["orderIndex,asc", "id,asc"] }))) {
             questions.push(...await Promise.all(items.map(question => loadEditorQuestion(question, optionService))));
         }
 
         return {
             questions,
+            isDraft: test.status === "DRAFT",
             details: { title: test.title, description: test.description ?? "", subject: subjectUri },
             subjectChoices: choices,
             submittedAttemptCount,
@@ -57,16 +57,14 @@ export default async function EditCustomTestPage({ params }: { params: Promise<{
     });
     if (!result.ok) return result.fallback;
 
-    const { questions, ...editor } = result.data;
+    const { questions, isDraft, ...editor } = result.data;
     return (
         <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10 sm:px-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
                 <h1 id="custom-test-editor">Edit custom test</h1>
                 <Link href={`/my-tests/${id}/preview`} className={buttonVariants({ variant: "outline" })}>Preview</Link>
             </header>
-            <CustomQuestionList key={id} testId={id} initialQuestions={questions}>
-                <CustomTestEditor id={id} {...editor}/>
-            </CustomQuestionList>
+            <CustomTestEditor key={id} id={id} initialQuestions={questions} isDraft={isDraft} {...editor}/>
         </main>
     );
 }

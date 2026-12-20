@@ -2,7 +2,7 @@ import { ApiError } from "@/api/apiError";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Test } from "@/types/test";
-import type { TestAttempt, TestAttemptInput, TestAttemptStatus, TestProgress } from "@/types/testAttempt";
+import type { TestAttempt, TestAttemptInput, TestAttemptStatus, TestHistory, TestProgress } from "@/types/testAttempt";
 import type { User } from "@/types/user";
 import { getHal } from "./halClient";
 import { HalService, readPages } from "./halService";
@@ -40,6 +40,26 @@ export class TestAttemptService extends HalService<TestAttempt> {
         return this.search("findByTest", { test: test.uri ?? "" }, params);
     }
 
+    /**
+     * The authenticated user's submitted attempts, newest first (US-EST-24). The `testHistory` projection
+     * has the subject and test names but not the maximum score, and the search leaves `maxScore` empty,
+     * so each attempt of the page is also read by id (in parallel) for it.
+     */
+    async getMyHistory(params: PageParams): Promise<PageResult<TestHistory & { maxScore?: number }>> {
+        const history = await this.search<TestHistory>("myHistory", { projection: "testHistory" }, params);
+        const items = await Promise.all(history.items.map(async row => {
+            // Self links may be templated (`/testAttempts/1{?projection}`).
+            const id = row.link("self").href.replace(/\{[^}]*}$/, "").match(/\/testAttempts\/(\d+)$/)?.[1];
+            const attempt = id ? await this.getById(id).catch((error: unknown) => {
+                // Without it the row still shows, only without the maximum.
+                if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+                throw error;
+            }) : null;
+            return Object.assign(row, { maxScore: attempt?.maxScore });
+        }));
+        return { ...history, items };
+    }
+
     /** The user's submitted attempts and best score on one test, or `null` if none was submitted. */
     async getMyProgressOnTest(testUri: string): Promise<TestProgress | null> {
         const query = new URLSearchParams({ test: testUri });
@@ -60,6 +80,19 @@ export class TestAttemptService extends HalService<TestAttempt> {
         return false;
     }
 
+    /**
+     * The submitted attempts of a student on one test. Only for students: `findByTest` gives a student
+     * their own attempts, but administrators everyone's.
+     */
+    async getMySubmittedAttemptsOnTest(testUri: string): Promise<TestAttempt[]> {
+        const submitted: TestAttempt[] = [];
+        const load = (page: number) => this.search("findByTest", { test: testUri }, { page, size: 100, sort: ["id,asc"] });
+        for await (const attempts of readPages(load)) {
+            submitted.push(...attempts.filter(attempt => attempt.status === "SUBMITTED"));
+        }
+        return submitted;
+    }
+
     async countSubmittedRegularAttempts(testUri: string): Promise<number> {
         let count = 0;
         const load = (page: number) => this.search("findByTest", { test: testUri }, { page, size: 100, sort: ["id,asc"] });
@@ -73,6 +106,24 @@ export class TestAttemptService extends HalService<TestAttempt> {
      * The user's attempt in progress on the test, or `null`. `findByUser` is used (not `findByTest`)
      * because administrators get everyone's attempts from `findByTest`.
      */
+    /**
+     * The user's attempts in progress with their test, newest first (FE-EST-45). Like
+     * `findMyAttemptInProgress`, it reads the latest 100 attempts. Attempts whose test the user can
+     * no longer see are left out: they can't be continued from a page.
+     */
+    async getMyAttemptsInProgress(user: User): Promise<{ attempt: TestAttempt; test: Test }[]> {
+        const { items } = await this.getTestAttemptsByUser(user, { size: 100, sort: ["startedAt,desc"] });
+        const rows = await Promise.all(items.filter(item => item.status === "IN_PROGRESS").map(async attempt => {
+            try {
+                return { attempt, test: await this.getTestAttemptTest(attempt) };
+            } catch (error) {
+                if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+                throw error;
+            }
+        }));
+        return rows.filter(row => row !== null);
+    }
+
     async findMyAttemptInProgress(user: User, testUri: string): Promise<TestAttempt | null> {
         const { items } = await this.getTestAttemptsByUser(user, { size: 100, sort: ["startedAt,desc"] });
         for (const attempt of items.filter(item => item.status === "IN_PROGRESS")) {

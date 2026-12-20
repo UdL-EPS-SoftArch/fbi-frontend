@@ -18,7 +18,7 @@ export class AnswerOptionService extends HalService<AnswerOption> {
     replaceAnswerOption(option: AnswerOption | string, payload: AnswerOptionInput): Promise<AnswerOption> {
         return this.replace(option, payload);
     }
-    deleteAnswerOption(option: AnswerOption | string): Promise<void> { return this.remove(option); }
+    deleteAnswerOption(option: AnswerOption | string, etag?: string): Promise<void> { return this.remove(option, etag); }
 
     // Backend searches (a question has no `options` link)
     getAnswerOptionsByQuestion(question: Question, params?: PageParams): Promise<PageResult<AnswerOption>> {

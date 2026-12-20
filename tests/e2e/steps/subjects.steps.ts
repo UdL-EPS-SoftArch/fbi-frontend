@@ -41,7 +41,7 @@ async function createTest(request: APIRequestContext, username: string, subject:
     await api(request, username, '/answerOptions', 'POST', { optionText: 'Yes', isCorrect: true, orderIndex: 1, question: question.uri });
     await api(request, username, '/answerOptions', 'POST', { optionText: 'No', isCorrect: false, orderIndex: 2, question: question.uri });
   }
-  if (publish) await api(request, username, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  if (publish) await api(request, username, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
 }
 
 const subjectCard = (page: Page, subject: SeededSubject) =>

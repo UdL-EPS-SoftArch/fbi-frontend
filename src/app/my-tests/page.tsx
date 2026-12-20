@@ -69,7 +69,9 @@ function MyTestCard({ test }: { test: MyTest }) {
             </dl>
             {editId && (
                 <Button asChild size="sm" variant="outline" className="mt-auto self-start">
-                    <Link href={`${path}/${editId}/edit`}>Edit</Link>
+                    {status === "DRAFT"
+                        ? <a href={`${path}/${editId}/edit`}>Edit</a>
+                        : <Link href={`${path}/${editId}/edit`}>Edit</Link>}
                 </Button>
             )}
         </li>

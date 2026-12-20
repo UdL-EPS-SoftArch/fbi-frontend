@@ -1,12 +1,11 @@
 "use client";
 
-import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerKey";
-import { EditorTabs } from "@/components/test-editor/editorTabs";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { ApiError, toApiError } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { ConfirmDialog } from "@/components/common/confirmDialog";
+import { isValidScore, MaximumScore, MAX_SCORE } from "@/components/test-editor/questionScore";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
@@ -25,14 +24,22 @@ type Props<Q extends QuestionRow> = {
     testId: string;
     questions: Q[];
     onChange: (change: QuestionChange) => void;
+    onMove: (from: number, to: number) => void;
     disabled?: boolean;
-    renderGrading?: (question: Q) => ReactNode;
+    scoreValue?: (question: Q) => number;
+    renderGrading?: (question: Q, disabled: boolean, index: number) => ReactNode;
+    renderOptions?: (question: Q, disabled: boolean) => ReactNode;
+    isIncomplete?: (question: Q) => boolean;
+    stageChanges?: boolean;
+    canAddQuestion?: () => boolean;
+    onStatementDirtyChange?: (dirty: boolean) => void;
 };
 
-type StatementEditor = { kind: "add" } | { kind: "edit"; question: QuestionRow; etag: string };
+type StatementEditor = { kind: "add" } | { kind: "edit"; question: QuestionRow; etag?: string };
 
 export function QuestionList<Q extends QuestionRow>({
-    testId, questions, onChange, disabled, renderGrading,
+    testId, questions, onChange, disabled, scoreValue, renderGrading, renderOptions, isIncomplete, stageChanges,
+    canAddQuestion, onStatementDirtyChange, onMove,
 }: Props<Q>) {
     const fieldId = useId();
     const [editor, setEditor] = useState<StatementEditor | null>(null);
@@ -44,8 +51,13 @@ export function QuestionList<Q extends QuestionRow>({
     const editTrigger = useRef<HTMLButtonElement | null>(null);
     const addTrigger = useRef<HTMLButtonElement | null>(null);
     const redirectForError = useApiErrorRedirect();
-    const { register, reset, handleSubmit, setError, formState: { errors } } =
+    const { register, reset, handleSubmit, setError, formState: { errors, isDirty } } =
         useForm<{ statement: string }>({ defaultValues: { statement: "" } });
+
+    const statementDirty = editor !== null && isDirty;
+    useEffect(() => {
+        onStatementDirtyChange?.(statementDirty);
+    }, [onStatementDirtyChange, statementDirty]);
 
     function showFailure(failure: unknown) {
         const apiError = toApiError(failure);
@@ -85,6 +97,12 @@ export function QuestionList<Q extends QuestionRow>({
 
     function startEdit(question: Q, trigger: HTMLButtonElement) {
         editTrigger.current = trigger;
+        if (stageChanges) {
+            setApiError(null);
+            reset({ statement: question.text });
+            setEditor({ kind: "edit", question });
+            return;
+        }
         return run(async () => {
             const version = await getQuestionEditVersion(question.id, question.text);
             if (!version.ok) throw new ApiError(version);
@@ -95,9 +113,20 @@ export function QuestionList<Q extends QuestionRow>({
 
     function save(statement: string) {
         if (!editor) return;
+        const questionText = statement.trim();
+        if (stageChanges) {
+            const question = editor.kind === "add"
+                ? { id: crypto.randomUUID(), text: questionText, score: 1 }
+                : { ...editor.question, text: questionText };
+            onChange({ kind: editor.kind, question });
+            setEditor(null);
+            return;
+        }
         return run(async () => {
+            if (editor.kind === "add" && canAddQuestion?.() === false) {
+                throw new ApiError({ status: 400, message: `Reduce the maximum score below ${MAX_SCORE.toLocaleString("en-US")} before adding a question.` });
+            }
             const service = new QuestionService(clientAuthProvider());
-            const questionText = statement.trim();
             const updated = editor.kind === "add"
                 ? await service.createQuestion({ test: `/tests/${testId}`, questionText })
                 : await service.updateQuestion(editor.question.id, { questionText }, editor.etag);
@@ -107,6 +136,12 @@ export function QuestionList<Q extends QuestionRow>({
     }
 
     function remove(question: QuestionRow) {
+        if (stageChanges) {
+            onChange({ kind: "delete", id: question.id });
+            setDeleting(null);
+            requestAnimationFrame(() => addTrigger.current?.focus());
+            return;
+        }
         return run(async () => {
             await new QuestionService(clientAuthProvider()).deleteQuestion(question.id);
             onChange({ kind: "delete", id: question.id });
@@ -116,6 +151,7 @@ export function QuestionList<Q extends QuestionRow>({
 
     const blocked = disabled || busy || conflict;
     const message = errors.statement?.message;
+    const rows = questions.map(question => ({ question, score: scoreValue ? scoreValue(question) : question.score }));
     return (
         <section aria-label="Questions" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -123,24 +159,47 @@ export function QuestionList<Q extends QuestionRow>({
                 <Button ref={addTrigger} type="button" disabled={blocked}
                         onClick={event => startAdd(event.currentTarget)}>Add question</Button>
             </div>
+            <MaximumScore scores={rows.map(({ question, score }) => question.annulled && isValidScore(score) ? 0 : score)}/>
             {questions.length === 0 && <p>This test has no questions yet.</p>}
             {questions.length > 0 && (
                 <ol className="grid min-w-0 list-none gap-4" role="list">
-                    {questions.map((question, index) => (
-                        <li key={question.id} className="grid min-w-0 gap-3 border-2 border-edge bg-card p-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="font-semibold">Question {index + 1}</p>
-                                <p className="text-sm">Score: {question.score}</p>
-                            </div>
-                            {renderGrading ? renderGrading(question) : <p className="break-words">{question.text}</p>}
-                            <div className="flex flex-wrap gap-2">
-                                <Button type="button" variant="outline" disabled={blocked}
-                                        onClick={event => void startEdit(question, event.currentTarget)}>Edit</Button>
-                                <Button type="button" variant="outline" disabled={blocked}
-                                        onClick={() => { setApiError(null); setDeleting(question); }}>Delete</Button>
-                            </div>
-                        </li>
-                    ))}
+                    {rows.map(({ question, score }, index) => {
+                        const incomplete = isIncomplete?.(question);
+                        return (
+                            <li key={question.id} className={`grid min-w-0 gap-3 border-2 bg-card p-4 ${incomplete ? "border-yellow-arcade" : "border-edge"}`}>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="font-semibold">Question {index + 1}</p>
+                                    {score === 0 && <p className="text-sm font-semibold">Not scored</p>}
+                                </div>
+                                {incomplete && <p className="text-sm font-semibold text-yellow-arcade">Incomplete question</p>}
+                                {renderGrading ? renderGrading(question, blocked, index) : <p className="break-words">{question.text}</p>}
+                                {renderOptions?.(question, blocked)}
+                                <div className="flex flex-wrap gap-2">
+                                    {([-1, 1] as const).map(offset => (
+                                        <Button key={offset} type="button" variant="outline" data-move={offset}
+                                                disabled={blocked || index + offset < 0 || index + offset >= rows.length}
+                                                onClick={event => {
+                                                    const card = event.currentTarget.closest("li");
+                                                    onMove(index, index + offset);
+                                                    requestAnimationFrame(() => {
+                                                        const preferred = card?.querySelector<HTMLButtonElement>(
+                                                            `button[data-move="${offset}"]:enabled`
+                                                        );
+                                                        const fallback = card?.querySelector<HTMLButtonElement>("button[data-move]:enabled");
+                                                        (preferred ?? fallback)?.focus();
+                                                    });
+                                                }}>
+                                            {offset < 0 ? "Move up" : "Move down"}
+                                        </Button>
+                                    ))}
+                                    <Button type="button" variant="outline" disabled={blocked}
+                                            onClick={event => void startEdit(question, event.currentTarget)}>Edit</Button>
+                                    <Button type="button" variant="outline" disabled={blocked}
+                                            onClick={() => { setApiError(null); setDeleting(question); }}>Delete</Button>
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ol>
             )}
             {!editor && <FormError error={error}/>}
@@ -182,33 +241,11 @@ export function QuestionList<Q extends QuestionRow>({
             </Dialog>
             <ConfirmDialog open={deleting !== null} onOpenChange={open => { if (!open) setDeleting(null); }}
                            title="Delete question?" itemName={deleting?.text ?? ""}
-                           impact="This permanently removes the question and its answer options."
+                           impact={stageChanges
+                               ? "Saving the draft will remove the question and its answer options."
+                               : "This permanently removes the question and its answer options."}
                            confirmLabel="Delete question" destructive
                            onConfirm={() => deleting ? remove(deleting) : undefined}/>
         </section>
-    );
-}
-
-export function CustomQuestionList({ testId, initialQuestions, children }: {
-    testId: string;
-    initialQuestions: EditorQuestion[];
-    children: ReactNode;
-}) {
-    const [questions, setQuestions] = useState(initialQuestions);
-
-    function changeQuestion(change: QuestionChange) {
-        setQuestions(current => {
-            if (change.kind === "delete") return current.filter(question => question.id !== change.id);
-            if (change.kind === "add") return [...current, { ...change.question, answerId: "", options: [] }];
-            return current.map(question =>
-                question.id === change.question.id ? { ...question, ...change.question } : question);
-        });
-    }
-
-    return (
-        <EditorTabs answerKey={<AnswerKey questions={questions}/>}>
-            {children}
-            <QuestionList testId={testId} questions={questions} onChange={changeQuestion}/>
-        </EditorTabs>
     );
 }

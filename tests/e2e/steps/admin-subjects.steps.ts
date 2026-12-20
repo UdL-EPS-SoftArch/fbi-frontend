@@ -15,7 +15,7 @@ const subjectRow = (page: Page, name: string) =>
 
 async function publishTest(request: APIRequestContext, subjectUri: string) {
   const test = await createOfficialDraft(request, subjectUri, unique('Subjects admin test'));
-  await adminApiRequest(request, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await adminApiRequest(request, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
 }
 
 Given('there is an active subject with a published test and an archived subject', { timeout: 30_000 }, async function () {

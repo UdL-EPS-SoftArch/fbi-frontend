@@ -93,6 +93,6 @@ export function putHal(path: string, body: object, authProvider: AuthProvider): 
     return requestHal("PUT", path, authProvider, body);
 }
 
-export async function deleteHal(path: string, authProvider: AuthProvider): Promise<void> {
-    await requestHal("DELETE", path, authProvider);
+export async function deleteHal(path: string, authProvider: AuthProvider, etag?: string): Promise<void> {
+    await requestHal("DELETE", path, authProvider, undefined, { etag });
 }
