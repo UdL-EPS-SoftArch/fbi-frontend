@@ -32,7 +32,7 @@ Given('"demo" has a public profile with a badge, a ranking position and a publis
     const subject = `Profile subject ${suffix}`;
     const subjectResource = await createAdminResource(request, '/subjects', { name: subject });
     const official = await createOfficialDraft(request, subjectResource.uri, `Profile official ${suffix}`);
-    await adminApiRequest(request, official.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+    await adminApiRequest(request, `${official.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
     await createStudentAttempt(request, official.uri, {
       question: official.questions[0], selectedOption: official.optionsByQuestion[0][0],
     });
