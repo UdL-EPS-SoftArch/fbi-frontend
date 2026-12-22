@@ -52,7 +52,7 @@ export default async function HomePage() {
                         </Link>
                     ) : (
                         <>
-                            <Link href="/users/register" className={buttonVariants({ variant: "highlight" })}>
+                            <Link href="/register" className={buttonVariants({ variant: "highlight" })}>
                                 Register
                             </Link>
                             <Link href="/login" className={buttonVariants({ variant: "secondary" })}>

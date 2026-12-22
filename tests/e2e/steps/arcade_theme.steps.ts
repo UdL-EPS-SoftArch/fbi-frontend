@@ -15,7 +15,7 @@ Then('the page should use the dark arcade palette', async function () {
 Then('headings and controls should use the pixel font', async function () {
   const pixel = /Press.?Start.?2P/i;
   await expect(this.page.locator('main').locator('h1, [data-slot="card-title"]').first()).toHaveCSS('font-family', pixel);
-  await expect(this.page.locator('main button').first()).toHaveCSS('font-family', pixel);
+  await expect(this.page.locator('main button:not([role])').first()).toHaveCSS('font-family', pixel);
 });
 
 Then('body text should use the terminal font', async function () {
@@ -76,7 +76,7 @@ Then(/^the link "([^"]*)" should have dark text on the accent colour$/, async fu
 });
 
 Then('nothing on the page should be animated', async function () {
-  await expect(this.page.locator('main button').first()).toBeVisible();
+  await expect(this.page.locator('main button:not([role])').first()).toBeVisible();
   const moving = await this.page.locator('body *').evaluateAll((elements: Element[]) =>
     elements.filter((element) => {
       const style = getComputedStyle(element);

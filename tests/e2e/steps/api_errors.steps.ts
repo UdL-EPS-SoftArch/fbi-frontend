@@ -56,6 +56,7 @@ When('I submit a registration', async function () {
   await this.page.fill('#username', 'someone');
   await this.page.fill('#email', 'someone@sample.app');
   await this.page.fill('#password', 'password123');
+  await this.page.fill('#confirmation', 'password123');
   await this.page.getByRole('checkbox', { name: 'I accept the Terms of Use and Privacy Policy' }).check();
   await this.page.click('button[type="submit"]');
 });

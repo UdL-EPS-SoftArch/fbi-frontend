@@ -44,7 +44,7 @@ export default function Loginbar() {
     return (
         <div className="flex flex-wrap items-center gap-3">
             <Link href="/login" className={buttonVariants({ variant: "secondary", size: "sm" })}>Login</Link>
-            <Link href="/users/register" className={buttonVariants({ variant: "primary", size: "sm" })}>Register</Link>
+            <Link href="/register" className={buttonVariants({ variant: "primary", size: "sm" })}>Register</Link>
         </div>
     )
 
