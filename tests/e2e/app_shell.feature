@@ -15,7 +15,7 @@ Feature: Application shell, navigation and session restore
   Scenario: A student sees the student links but not the administration link
     Given I open the login page
     When I enter "demo" and "password"
-    Then I should see the user page for "demo"
+    Then I should be logged in as "demo"
     And the main navigation should show:
       | Home | Subjects | Catalog | Leaderboards | My tests | History | Badges | Profile |
     And the main navigation should not show:
@@ -24,7 +24,7 @@ Feature: Application shell, navigation and session restore
   Scenario: An administrator also sees the administration link
     Given I open the login page
     When I enter "admin" and "password"
-    Then I should see the user page for "admin"
+    Then I should be logged in as "admin"
     And the main navigation should show:
       | Home | Subjects | Catalog | Leaderboards | My tests | History | Profile | Administration |
     And the main navigation should not show:
@@ -33,7 +33,7 @@ Feature: Application shell, navigation and session restore
   Scenario: The session is restored when the page is reloaded
     Given I open the login page
     When I enter "demo" and "password"
-    Then I should see the user page for "demo"
+    Then I should be logged in as "demo"
     When I reload the page
     Then I should be logged in as "demo"
     And the main navigation should show:
