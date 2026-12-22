@@ -19,6 +19,8 @@ import { QuestionList, type QuestionChange } from "./QuestionList";
 import { getQuestionEditVersion } from "./questionVersion";
 import { TestService } from "@/api/testApi";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,6 +56,10 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
     const saving = useRef(false);
     const [saved, setSaved] = useState(false);
     const [published, setPublished] = useState(false);
+    const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+    const [visibility, setVisibility] = useState("private");
+    const publicId = useId();
+    const privateId = useId();
     const [statementDirty, setStatementDirty] = useState(false);
     const { register, control, handleSubmit, reset, setValue, setError,
         formState: { defaultValues, errors, isDirty, isSubmitting } } =
@@ -151,7 +157,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
         return next;
     }
 
-    async function save(values: EditorValues, action: "save" | "check" | "publish" = "save") {
+    async function save(values: EditorValues, action: "save" | "check" | "publish" = "save", isPublic = false) {
         if (saving.current || (isDraft && published) || maximumScore(values.questions) > MAX_SCORE) return;
         saving.current = true;
         setApiError(null);
@@ -183,14 +189,11 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 setSaved(true);
                 const tests = new TestService(auth);
                 if (action === "publish") {
-                    await tests.updateTest(id, { status: "PUBLISHED" });
+                    await tests.publish(id, isPublic);
                     setPublished(true);
                     setSaved(false);
-                    try {
-                        setRequirements((await tests.getPublicationCheck(id)).requirements);
-                    } finally {
-                        router.refresh();
-                    }
+                    router.replace(detailPath);
+                    router.refresh();
                 } else if (action === "check") {
                     setRequirements((await tests.getPublicationCheck(id)).requirements);
                 }
@@ -255,8 +258,41 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 {isDraft && !published && <>
                     <Button id="publication-check" type="button" variant="outline" disabled={isSubmitting || statementDirty || retryIn > 0}
                             onClick={() => void handleSubmit(values => save(values, "check"))()}>Publication check</Button>
-                    <Button type="button" disabled={isSubmitting || statementDirty || retryIn > 0}
-                            onClick={() => void handleSubmit(values => save(values, "publish"))()}>Publish</Button>
+                    <Dialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
+                        <DialogTrigger asChild>
+                            <Button type="button" disabled={isSubmitting || statementDirty || retryIn > 0}
+                                    onClick={() => setVisibility("private")}>Publish</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Publish custom test</DialogTitle>
+                                <DialogDescription>Choose who can access your published test.</DialogDescription>
+                            </DialogHeader>
+                            <RadioGroup aria-label="Visibility" value={visibility} onValueChange={setVisibility}>
+                                <div className="flex items-start gap-3 border border-edge p-3">
+                                    <RadioGroupItem id={publicId} value="public" aria-describedby={`${publicId}-description`} className="mt-1"/>
+                                    <div className="grid gap-1">
+                                        <Label htmlFor={publicId}>Public</Label>
+                                        <p id={`${publicId}-description`} className="text-sm text-text-2">Anyone can find it in the test catalog.</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-start gap-3 border border-edge p-3">
+                                    <RadioGroupItem id={privateId} value="private" aria-describedby={`${privateId}-description`} className="mt-1"/>
+                                    <div className="grid gap-1">
+                                        <Label htmlFor={privateId}>Private</Label>
+                                        <p id={`${privateId}-description`} className="text-sm text-text-2">Only you can access it.</p>
+                                    </div>
+                                </div>
+                            </RadioGroup>
+                            <DialogFooter>
+                                <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+                                <Button type="button" onClick={() => {
+                                    setPublishDialogOpen(false);
+                                    void handleSubmit(values => save(values, "publish", visibility === "public"))();
+                                }}>Publish</Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
                 </>}
                 <Button variant="outline" asChild><Link href={detailPath}>Cancel</Link></Button>
             </div>

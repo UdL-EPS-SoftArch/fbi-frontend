@@ -39,6 +39,9 @@ export class TestService extends HalService<Test> {
     updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {
         return this.update(test, changes, etag);
     }
+    publish(id: string, isPublic: boolean): Promise<Test> {
+        return this.updateTest(id, { status: "PUBLISHED", isPublic });
+    }
     replaceTest(test: Test | string, payload: TestInput): Promise<Test> { return this.replace(test, payload); }
     deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
 
