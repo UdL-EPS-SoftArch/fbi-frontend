@@ -27,6 +27,7 @@ Feature: View the status of my custom tests
     When I select the My tests status "All"
     Then My tests shows my custom tests with their subjects, badges, attempts and last modified dates
 
+  @custom-test-publish
   Scenario: A test withdrawn by moderation stays visible without management actions
     Given I am logged in as a student
     And I have custom tests in each My tests status

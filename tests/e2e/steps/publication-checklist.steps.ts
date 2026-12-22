@@ -33,6 +33,51 @@ function trackResults(page: Page, uri: string, method: string) {
   return responses;
 }
 
+async function choosePublicationVisibility(page: Page, visibility: string) {
+  const dialog = page.getByRole('dialog', { name: /publish/i });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Public', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Private', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await dialog.getByRole('radio', { name: visibility, exact: true }).check();
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+}
+
+When('I publish my draft as {string}', async function (visibility: string) {
+  this.publicationResponses = trackResults(this.page, this.customTestFixture.uri, 'PATCH');
+  await this.page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await choosePublicationVisibility(this.page, visibility);
+});
+
+function publishResponse(responses: Response[]) {
+  return responses.find(response => response.request().postDataJSON().status === 'PUBLISHED');
+}
+
+Then('my test is published with {string} visibility', { timeout: 30_000 }, async function (visibility: string) {
+  const isPublic = visibility === 'Public';
+  await expect.poll(() => publishResponse(this.publicationResponses)?.ok()).toBe(true);
+  expect(publishResponse(this.publicationResponses)!.request().postDataJSON()).toMatchObject({
+    status: 'PUBLISHED', isPublic,
+  });
+  await expect.poll(async () => {
+    const response = await studentApiRequest(this.page.request, this.customTestFixture.uri);
+    const { status, isPublic } = await response.json();
+    return { status, isPublic };
+  }).toEqual({ status: 'PUBLISHED', isPublic });
+});
+
+Then('publication is rejected with multiple failing rules', async function () {
+  await expect.poll(() => publishResponse(this.publicationResponses)?.status()).toBe(400);
+  const response = publishResponse(this.publicationResponses)!;
+  const { code, requirements } = await response.json();
+  expect(code).toBe('PUBLICATION_VALIDATION_FAILED');
+  expect(requirements.filter((rule: Requirement) => !rule.passed).length).toBeGreaterThanOrEqual(2);
+});
+
+Then('the Publish button is visible', async function () {
+  await expect(this.page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
+});
+
 When('I track the publication response', function () {
   this.publicationResponses = trackResults(this.page, this.officialTestFixture.uri, 'PATCH');
 });
@@ -45,6 +90,7 @@ When('I request the publication results with {string}', async function (action: 
   const button = this.page.getByRole('button', { name: action, exact: true });
   await expect(button).toBeVisible();
   await button.click();
+  if (action === 'Publish') await choosePublicationVisibility(this.page, 'Private');
 });
 
 Then('the checklist matches every rule returned by the server', { timeout: 30_000 }, async function () {

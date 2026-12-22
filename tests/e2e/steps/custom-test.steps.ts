@@ -207,3 +207,35 @@ Then('the custom test editor shows the updated title, description and subject', 
   await expect(form.getByLabel('Description', { exact: true })).toHaveValue(updatedDescription);
   await expect(form.getByLabel('Subject', { exact: true })).toHaveValue(this.customTestFixture.newSubject.uri);
 });
+
+Then('my custom test has the badge {string}', async function (badge: string) {
+  const card = this.page.getByRole('list', { name: 'My custom tests', exact: true }).getByRole('listitem').filter({
+    has: this.page.getByRole('heading', { name: this.customTestFixture.title, exact: true }),
+  });
+  await expect(card.getByRole('status')).toHaveText(badge);
+});
+
+Then('the custom test detail shows {string} as its author', async function (username: string) {
+  const main = this.page.getByRole('main');
+  await expect(main.getByText('Published', { exact: true })).toBeVisible();
+  const author = main.getByRole('region', { name: 'Test details', exact: true })
+    .locator('dt').filter({ hasText: /^Author$/ }).locator('..').locator('dd');
+  await expect(author).toHaveText(username);
+});
+
+When('I search the catalog for my custom test', async function () {
+  const query = new URLSearchParams({ q: this.customTestFixture.title });
+  await this.page.goto(`${APP}/tests?${query}`);
+  await expect(this.page.getByRole('heading', { name: 'Test catalog', exact: true })).toBeVisible();
+});
+
+Then(/^my custom test is (visible|absent) in the catalog$/, async function (visibility: string) {
+  const title = this.page.getByRole('list', { name: 'Tests', exact: true })
+    .getByRole('heading', { name: this.customTestFixture.title, exact: true });
+  if (visibility === 'visible') {
+    await expect(title).toBeVisible();
+  } else {
+    await expect(this.page.getByText('No tests match', { exact: true })).toBeVisible();
+    await expect(title).toHaveCount(0);
+  }
+});

@@ -86,6 +86,47 @@ Feature: Create and publish a custom test
     When I open "My tests" from the main navigation
     Then the My tests page opens
 
+  @custom-test-publish
+  Scenario Outline: An author publishes a valid custom test with the selected visibility
+    Given I use a <screen> screen
+    And I am logged in as a student
+    And my custom test is a draft
+    And my draft has publication questions
+    When I open the custom test editor directly
+    And I publish my draft as "<visibility>"
+    Then my test is published with "<visibility>" visibility
+    When I visit "/my-tests"
+    And I select the My tests status "Published"
+    Then my custom test has the badge "Published · <visibility>"
+    When I open the custom test's detail page
+    Then the custom test detail shows "demo" as its author
+    When I search the catalog for my custom test
+    Then my custom test is <catalog> in the catalog
+
+    Examples:
+      | screen  | visibility | catalog |
+      | desktop | Public     | visible |
+      | phone   | Private    | absent  |
+
+  @custom-test-publish
+  Scenario: Publishing an invalid draft shows every failing rule and keeps the draft
+    Given I use a phone screen
+    And I am logged in as a student
+    And my custom test is a draft
+    And my draft has publication questions
+    When I open the custom test editor directly
+    And I remove answer option "First option" from question 3
+    And I remove answer option "First option" from question 4
+    And I publish my draft as "Public"
+    Then publication is rejected with multiple failing rules
+    And the checklist matches every rule returned by the server
+    And my test is still a draft
+    When I visit "/my-tests"
+    And I select the My tests status "Draft"
+    Then my custom test has the badge "Draft"
+    When I reopen my draft from My tests
+    Then the Publish button is visible
+
   @publication-checklist
   Scenario Outline: Checking a draft saves the latest changes and locates the incomplete question
     Given I use a <screen> screen
@@ -118,7 +159,7 @@ Feature: Create and publish a custom test
     When I follow the failure "Question 4 has no correct answer"
     And I add answer option "Replacement" to question 4
     And I mark answer option "Replacement" correct in question 4
-    And I click the button "Publish"
+    And I publish my draft as "Private"
     Then my test is published
     When I open the custom test editor directly
     Then question 4 has only "Replacement" marked correct
