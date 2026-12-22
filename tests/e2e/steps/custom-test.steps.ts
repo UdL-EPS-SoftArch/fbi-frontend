@@ -131,6 +131,7 @@ Then('the publication checklist shows {string} and links to the Title field', as
   const title = editor(this.page).getByLabel('Title', { exact: true });
   await checklist.getByRole('link', { name: message, exact: true }).click();
   await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
   await expect(title).toHaveValue('');
 });
 

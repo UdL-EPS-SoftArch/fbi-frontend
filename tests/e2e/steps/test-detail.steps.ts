@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import type { APIRequestContext, Page } from 'playwright';
 
 const APP = 'http://localhost:3000';
-const API = 'http://127.0.0.1:8080';
+import { API } from '../support/admin-api.mjs';
 const QUESTION = 'Which join keeps every row of the left table?';
 // Field names that would reveal the solution. Quotes may be escaped inside the page's embedded data.
 const CORRECTNESS = /isCorrect|is_correct|correctOption|correctAnswer|\\?"correct\\?"\s*:/;

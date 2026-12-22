@@ -1,3 +1,4 @@
+import { API } from '../support/admin-api.mjs';
 import { Given, When, Then, IWorld } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import type { Route } from 'playwright';
@@ -15,7 +16,7 @@ const CORS = {
 /** Replaces the browser's calls to the backend (port 8080) for one method and path. */
 async function stubBackend(world: IWorld, method: string, path: string, answer: (route: Route) => Promise<void>) {
   world.backendCalls = 0;
-  await world.page.route((url: URL) => url.port === '8080' && url.pathname === path, async (route: Route) => {
+  await world.page.route((url: URL) => url.port === new URL(API).port && url.pathname === path, async (route: Route) => {
     const requested = route.request().method();
     if (requested === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (requested !== method) return route.continue();

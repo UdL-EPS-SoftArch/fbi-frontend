@@ -173,6 +173,7 @@ Feature: Manage test questions
     And question 1 is highlighted as incomplete
 
   @answer-options
+  @publication-checklist
   Scenario: An official draft without a correct answer cannot be published
     Given I am logged in as an administrator
     And a complete official draft without a recorded review

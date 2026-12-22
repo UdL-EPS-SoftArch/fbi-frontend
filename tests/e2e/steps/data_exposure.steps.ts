@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import type { Request } from 'playwright';
 
 const APP = 'http://localhost:3000';
-const API = 'http://localhost:8080';
+import { API } from '../support/admin-api.mjs';
 
 // Field names that would reveal the solution. Quotes may be escaped inside the page's embedded data.
 const CORRECTNESS = /isCorrect|is_correct|awardedScore|correctOption|correctAnswer|correctCount|\\?"correct\\?"\s*:/;
