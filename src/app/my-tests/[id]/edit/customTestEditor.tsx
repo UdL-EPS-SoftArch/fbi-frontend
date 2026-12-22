@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { AnswerOptionService } from "@/api/answerOptionApi";
-import { ApiError, toApiError } from "@/api/apiError";
+import { ApiError, toApiError, type PublicationRequirement } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { AnswerKey, type EditorQuestion } from "@/components/test-editor/answerKey";
 import { AnswerOptionsEditor } from "@/components/test-editor/answerOptionsEditor";
 import { saveEditorOptions, stageOptionChange, type OptionChange, type OptionDraft } from "@/lib/editorOptions";
+import { PublicationChecklist } from "@/components/test-editor/PublicationChecklist";
 import { EditorTabs } from "@/components/test-editor/editorTabs";
 import { isValidScore, maximumScore, MAX_SCORE, QuestionScore, scoreRules } from "@/components/test-editor/questionScore";
 import { questionRow } from "@/types/question";
@@ -52,15 +53,17 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
     const optionDrafts = useRef(new Map<string, OptionDraft>());
     const saving = useRef(false);
     const [saved, setSaved] = useState(false);
+    const [published, setPublished] = useState(false);
     const [statementDirty, setStatementDirty] = useState(false);
-    const { register, control, handleSubmit, reset, setValue, setError, setFocus,
+    const { register, control, handleSubmit, reset, setValue, setError,
         formState: { defaultValues, errors, isDirty, isSubmitting } } =
         useForm<EditorValues>({ defaultValues: { ...details, questions: initialQuestions } });
     const { append, remove, move } = useFieldArray({ control, name: "questions" });
     const questions = useWatch({ control, name: "questions" });
     useUnsavedDraftWarning(isDraft && (isDirty || statementDirty));
     const detailPath = `/tests/${id}`;
-    const failures = error?.publicationRequirements?.filter(requirement => !requirement.passed) ?? [];
+    const [requirements, setRequirements] = useState<PublicationRequirement[] | null>(null);
+    const checklist = error?.publicationRequirements ?? requirements;
     const answerKeyQuestions = questions.map(question => isValidScore(question.score) ? question : {
         ...question,
         score: defaultValues?.questions?.find(saved => saved?.id === question.id)?.score ?? 1,
@@ -148,10 +151,11 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
         return next;
     }
 
-    async function save(values: EditorValues) {
-        if (saving.current || maximumScore(values.questions) > MAX_SCORE) return;
+    async function save(values: EditorValues, action: "save" | "check" | "publish" = "save") {
+        if (saving.current || (isDraft && published) || maximumScore(values.questions) > MAX_SCORE) return;
         saving.current = true;
         setApiError(null);
+        setRequirements(null);
         setSaved(false);
         const changes: Partial<Details> = {};
         for (const field of fields) {
@@ -177,6 +181,19 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
             if (isDraft) {
                 reset({ ...savedDetails.current, questions });
                 setSaved(true);
+                const tests = new TestService(auth);
+                if (action === "publish") {
+                    await tests.updateTest(id, { status: "PUBLISHED" });
+                    setPublished(true);
+                    setSaved(false);
+                    try {
+                        setRequirements((await tests.getPublicationCheck(id)).requirements);
+                    } finally {
+                        router.refresh();
+                    }
+                } else if (action === "check") {
+                    setRequirements((await tests.getPublicationCheck(id)).requirements);
+                }
                 return;
             }
             router.replace(detailPath);
@@ -192,7 +209,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
     }
 
     const form = (
-        <form id={formId} aria-labelledby="custom-test-editor" noValidate onSubmit={event => void handleSubmit(save)(event)}
+        <form id={formId} aria-labelledby="custom-test-editor" noValidate onSubmit={event => void handleSubmit(values => save(values))(event)}
               className="grid min-w-0 gap-5">
             {submittedAttemptCount > 0 && (
                 <p className="border-l-4 border-yellow-arcade bg-surface-1 p-4 text-yellow-arcade">
@@ -201,28 +218,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                         : `${submittedAttemptCount} attempts exist; past scores won't change`}
                 </p>
             )}
-            {failures.length > 0 ? (
-                <section aria-label="Publication checklist" className="grid gap-2 border-2 border-primary bg-surface-1 p-4">
-                    <h2 className="text-base">Publication checklist</h2>
-                    <ul className="list-disc space-y-1 pl-5 text-danger-text">
-                        {failures.map((requirement, index) => {
-                            const field = fields.find(field => field === requirement.target?.field);
-                            return (
-                                <li key={`${requirement.code}-${index}`}>
-                                    {field ? (
-                                        <a href={`#${field}`} className="underline underline-offset-4" onClick={event => {
-                                            event.preventDefault();
-                                            setFocus(field);
-                                        }}>
-                                            {requirement.message}
-                                        </a>
-                                    ) : requirement.message}
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
-            ) : <FormError error={error} shownFields={fields}/>}
+            {checklist ? <PublicationChecklist requirements={checklist}/> : <FormError error={error} shownFields={fields}/>}
             <fieldset disabled={isSubmitting} className="grid min-w-0 gap-5">
                 <div className="grid gap-2">
                     <Label htmlFor="title">Title</Label>
@@ -255,10 +251,17 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                 </div>
             </fieldset>
             <div className="flex flex-wrap gap-3">
-                <Button type="submit" disabled={isSubmitting || retryIn > 0}>{isDraft ? "Save draft" : "Save changes"}</Button>
+                <Button type="submit" disabled={isSubmitting || (isDraft && published) || retryIn > 0}>{isDraft ? "Save draft" : "Save changes"}</Button>
+                {isDraft && !published && <>
+                    <Button id="publication-check" type="button" variant="outline" disabled={isSubmitting || statementDirty || retryIn > 0}
+                            onClick={() => void handleSubmit(values => save(values, "check"))()}>Publication check</Button>
+                    <Button type="button" disabled={isSubmitting || statementDirty || retryIn > 0}
+                            onClick={() => void handleSubmit(values => save(values, "publish"))()}>Publish</Button>
+                </>}
                 <Button variant="outline" asChild><Link href={detailPath}>Cancel</Link></Button>
             </div>
-            {saved && !isDirty && <p role="status" className="text-sm font-semibold">Draft saved.</p>}
+            {saved && isDraft && !isDirty && <p role="status" className="text-sm font-semibold">Draft saved.</p>}
+            {published && <p role="status" className="text-sm font-semibold">Test published.</p>}
         </form>
     );
     return (

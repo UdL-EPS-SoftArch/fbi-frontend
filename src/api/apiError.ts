@@ -5,7 +5,7 @@ export type PublicationRequirement = {
     code: string;
     passed: boolean;
     message: string;
-    target?: { field?: string };
+    target?: { type?: "TEST" | "QUESTION"; field?: string | null; number?: number | null; uri?: string | null };
 };
 
 /** Used for a 429 whose `Retry-After` header is missing or not readable (CORS). */
