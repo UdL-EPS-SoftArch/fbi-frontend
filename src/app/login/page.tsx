@@ -4,6 +4,7 @@ import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, SubmitHandler } from "react-hook-form";
+import { toast } from "sonner";
 import { useAuth } from "@/app/components/authentication";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,7 @@ import { UsersService } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { clearCredentials, storeCredentials } from "@/lib/credentials";
-import { safeReturnTo } from "@/lib/returnTo";
+import { safeReturnTo, sanitizeReturnTo } from "@/lib/returnTo";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
 
 type FormValues = {
@@ -43,6 +44,21 @@ export default function LoginPage() {
     const [ apiError, setApiError ] = useState<ApiError | null>(null);
     const secondsLeft = useRetryCountdown(apiError);
 
+    // The backend also knows the page saved at registration; its answer wins over the plain fallback.
+    async function destinationAfterLogin(returnTo: string | null, userPage: string): Promise<string> {
+        // An unsafe (external) returnTo is ignored in favour of the home page.
+        const requested = returnTo === null ? null : safeReturnTo(returnTo) === null ? "/" : returnTo;
+        try {
+            const destination = await new UsersService(clientAuthProvider()).getSessionDestination(requested);
+            if (destination.notice) toast(destination.notice);
+            const redirectTo = sanitizeReturnTo(destination.redirectTo);
+            return requested === null && redirectTo === "/" ? userPage : redirectTo;
+        } catch {
+            // Without the backend's answer, the page that was asked for (if it is safe) still works.
+            return returnTo === null ? userPage : sanitizeReturnTo(returnTo);
+        }
+    }
+
     async function login(username: string, password: string) {
         const authorization = `Basic ${btoa(`${username}:${password}`)}`;
         storeCredentials(authorization);
@@ -57,10 +73,7 @@ export default function LoginPage() {
         try {
             const user = await login(data.username, data.password);
             const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-            // An unsafe (external) returnTo is ignored in favour of the home page.
-            router.push(returnTo === null
-                ? user?.uri ?? `/users/${data.username}`
-                : safeReturnTo(returnTo) ?? "/");
+            router.push(await destinationAfterLogin(returnTo, user?.uri ?? `/users/${data.username}`));
         } catch (err) {
             clearCredentials();
             const failure = toApiError(err);

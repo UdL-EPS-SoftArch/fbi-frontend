@@ -17,9 +17,9 @@ Feature: Route protection
       | /reports/new          | /login?returnTo=%2Freports%2Fnew        |
 
   Scenario: A visitor returns to the protected page after logging in
-    When I visit "/tests/1/take"
+    When I visit "/me/history"
     And I enter "demo" and "password"
-    Then I should be on "/tests/1/take"
+    Then I should be on "/me/history"
 
   Scenario Outline: A visitor cannot open the administration area
     When I visit "<path>"

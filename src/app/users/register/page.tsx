@@ -11,6 +11,7 @@ import { FormError } from "@/components/ui/form-error";
 import { toApiError, type ApiError } from "@/api/apiError";
 import { registerUser, type Registration } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
+import { safeReturnTo } from "@/lib/returnTo";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
 
 const FIELDS = ["username", "email", "password", "acceptTerms"] as const;
@@ -30,7 +31,10 @@ export default function RegistrationPage() {
     const onSubmit: SubmitHandler<Registration> = async (data) => {
         setApiError(null);
         try {
-            await registerUser(data);
+            // The backend keeps the page of this site the visitor came from until the first login.
+            const requested = new URLSearchParams(window.location.search).get("returnTo");
+            const returnTo = requested === null ? null : safeReturnTo(requested);
+            await registerUser(returnTo === null ? data : { ...data, returnTo });
             setRegistered(true);
         } catch (err) {
             const failure = toApiError(err);
