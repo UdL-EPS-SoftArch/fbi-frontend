@@ -14,6 +14,11 @@ export async function registerUser(registration: Registration): Promise<void> {
     await postHal('/users', registration, anonymousAuthProvider);
 }
 
+/** Asks for a new verification link; the answer does not say whether the account exists. */
+export async function requestEmailVerification(email: string): Promise<void> {
+    await postHal('/email-verification-requests', { email }, anonymousAuthProvider);
+}
+
 export async function verifyEmail(token: string): Promise<void> {
     await postHal('/email-verifications', { token }, anonymousAuthProvider);
 }
