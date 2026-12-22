@@ -138,8 +138,10 @@ function Actions({
     progress,
     editable,
     status,
+    visitor,
 }: {
     id: string;
+    visitor: boolean;
     progress: MyProgressView | null;
     editable: boolean;
     status: Test["status"];
@@ -177,6 +179,15 @@ function Actions({
                             returnTo={`/tests/${id}`}
                         />
                     )
+                )}
+
+                {visitor && (
+                    <AccountRequiredDialog
+                        actionLabel="Report"
+                        returnTo={`/tests/${id}`}
+                        variant="outline"
+                        size="lg"
+                    />
                 )}
             </div>
 
@@ -303,6 +314,7 @@ export default async function TestDetailPage({
                 progress={progress}
                 editable={editable}
                 status={status}
+                visitor={user === null}
             />
         </main>
     );
