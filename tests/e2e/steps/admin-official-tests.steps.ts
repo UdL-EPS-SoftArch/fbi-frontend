@@ -104,7 +104,7 @@ Then('the official publication checklist should show:', async function (rules: D
   const checklist = officialTest(this.page, this.officialTestFixture)
     .getByRole('region', { name: 'Publication checklist' });
   await expect(checklist).toBeVisible();
-  await expect(checklist.getByRole('listitem')).toHaveText(rules.raw().flat());
+  await expect(checklist.getByRole('link')).toHaveText(rules.raw().flat());
 });
 
 Then(/^the official test should be (in|absent from) the public catalog$/, async function (visibility: string) {

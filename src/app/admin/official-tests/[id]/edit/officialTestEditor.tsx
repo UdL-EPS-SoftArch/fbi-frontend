@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { AnswerOptionService } from "@/api/answerOptionApi";
-import { ApiError, toApiError } from "@/api/apiError";
+import { ApiError, toApiError, type PublicationRequirement } from "@/api/apiError";
 import { QuestionService } from "@/api/questionApi";
 import { TestService } from "@/api/testApi";
 import { ConfirmDialog } from "@/components/common/confirmDialog";
@@ -20,6 +20,7 @@ import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
 import { applyDetailErrors, DETAIL_FIELDS, OfficialTestDetailsFields } from "../../officialTestDetailsFields";
 import { detailsOf, detailsPayload, sameDetails, type SubjectChoice } from "../../testDetails";
 import { AnswerKey } from "@/components/test-editor/answerKey";
+import { PublicationChecklist, usePublicationTarget } from "@/components/test-editor/PublicationChecklist";
 import { EditorTabs } from "@/components/test-editor/editorTabs";
 import { QuestionList, type QuestionChange } from "@/app/my-tests/[id]/edit/QuestionList";
 import { prepareOfficialTestEdits } from "./actions";
@@ -57,6 +58,7 @@ export function OfficialTestEditor({
     id, details, subjectChoices, questions: initialQuestions, attemptCount, isDraft, validatedBy, validatedAt,
 }: Props) {
     const router = useRouter();
+    usePublicationTarget();
     const [refreshing, startRefresh] = useTransition();
     const [marking, setMarking] = useState(false);
     const [validationError, setValidationError] = useState<ApiError | null>(null);
@@ -82,6 +84,7 @@ export function OfficialTestEditor({
     const [conflict, setConflict] = useState(false);
     const [error, setError] = useState<ApiError | null>(null);
     const [status, setStatus] = useState("");
+    const [requirements, setRequirements] = useState<PublicationRequirement[] | null>(null);
 
     function showFailure(failure: unknown) {
         const apiError = toApiError(failure);
@@ -149,6 +152,7 @@ export function OfficialTestEditor({
         running.current = true;
         setBusy(true);
         setError(null);
+        setRequirements(null);
         setStatus("");
         try {
             await task();
@@ -160,7 +164,7 @@ export function OfficialTestEditor({
         }
     }
 
-    function submit(values: FormValues) {
+    function submit(values: FormValues, check = false) {
         if (pending) return;
         const proposed = questions.map(question => ({ ...question, score: values.questions[questionKey(question.id)].score }));
         if (maximumScore(proposed) > MAX_SCORE) return;
@@ -194,8 +198,12 @@ export function OfficialTestEditor({
             if (questionIds.some((questionId, index) => questionId !== savedOrder.current[index])) {
                 edits.push({ kind: "order", questionIds });
             }
+            const checkPublication = async () => {
+                if (check) setRequirements((await new TestService(clientAuthProvider()).getPublicationCheck(id)).requirements);
+            };
             if (edits.length === 0) {
-                setStatus("No changes to save.");
+                if (!check) setStatus("No changes to save.");
+                await checkPublication();
                 return;
             }
 
@@ -208,6 +216,7 @@ export function OfficialTestEditor({
                 return;
             }
             await save(prepared);
+            await checkPublication();
         });
     }
 
@@ -302,14 +311,21 @@ export function OfficialTestEditor({
                 {preview && <div>{preview}</div>}
                 <FormProvider {...form}>
                     <form aria-labelledby={`${formId}-heading`} className="grid min-w-0 gap-5" noValidate
-                          onSubmit={event => void handleSubmit(submit)(event)}>
+                          onSubmit={event => void handleSubmit(values => submit(values))(event)}>
                         {submittedCount > 0 && (
                             <p className="break-words border-2 border-primary bg-card p-4" role="status">
                                 {submittedAttemptsWarning(submittedCount)}
                             </p>
                         )}
+                        {(error?.publicationRequirements ?? requirements) && (
+                            <PublicationChecklist requirements={(error?.publicationRequirements ?? requirements)!} fieldPrefix="official-"/>
+                        )}
+                        {isDraft && <Button id="publication-check" type="button" variant="outline" disabled={blocked || refreshing || pending !== null}
+                                           className="justify-self-start" onClick={() => void handleSubmit(values => submit(values, true))()}>
+                            Publication check
+                        </Button>}
                         <fieldset className="grid min-w-0 gap-5" disabled={blocked}>
-                            <OfficialTestDetailsFields idPrefix={formId} subjectChoices={subjectChoices}
+                            <OfficialTestDetailsFields idPrefix="official" subjectChoices={subjectChoices}
                                                        subjectLocked={submittedCount > 0}/>
                             <QuestionList testId={id} questions={questions} disabled={blocked || pending !== null}
                                           onMove={(from, to) => {
@@ -344,7 +360,7 @@ export function OfficialTestEditor({
                         <Button type="submit" className="justify-self-start" aria-disabled={blocked}>
                             {busy ? "Saving…" : "Save changes"}
                         </Button>
-                        <FormError error={error} shownFields={DETAIL_FIELDS}/>
+                        <FormError error={error?.publicationRequirements ? null : error} shownFields={DETAIL_FIELDS}/>
                         {conflict && (
                             <div role="alert" className="grid justify-items-start gap-2 border-2 border-primary bg-card p-4">
                                 <p>Changed by another administrator – reload</p>
