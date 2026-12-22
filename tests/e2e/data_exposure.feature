@@ -18,7 +18,7 @@ Feature: No secrets or private data in the browser
     And I should see the user page for "demo"
     Then the credentials cookie should be secure and same-site strict
     Given a copy of the credentials is kept in local storage
-    When I click the button "Logout"
+    When I click the button "Log out"
     Then I should be shown as a visitor
     And the stored credentials should be cleared
     And no copy of the credentials should be left in local storage

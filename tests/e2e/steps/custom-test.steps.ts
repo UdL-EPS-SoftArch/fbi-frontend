@@ -191,7 +191,7 @@ Then('the browser warns me before leaving for My tests', async function () {
 When('I sign out of the draft editing session', async function () {
   const menu = this.page.getByRole('button', { name: 'Open menu', exact: true });
   if (await menu.isVisible()) await menu.click();
-  await this.page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await this.page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(this.page).toHaveURL(`${APP}/`);
 });
 
