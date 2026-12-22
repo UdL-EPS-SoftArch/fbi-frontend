@@ -49,3 +49,29 @@ When(/^I enter "([^"]*)" and "([^"]*)"$/, async function (username: string, pass
 Then(/^I should see the user page for "([^"]*)"$/, async function (username: string) {
   await expectUserPage(this.page, username);
 });
+
+Given(/^I open the login page with the return address "([^"]*)"$/, async function (returnTo: string) {
+  await this.page.goto(`http://localhost:3000/login?returnTo=${encodeURIComponent(returnTo)}`);
+});
+
+// The account only becomes usable through the email link, so the backend answer is simulated and the request is kept.
+Given('the registration is accepted and recorded', async function () {
+  const cors = {
+    'access-control-allow-origin': 'http://localhost:3000',
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-headers': 'authorization, content-type, accept',
+    'access-control-allow-methods': 'POST, OPTIONS',
+  };
+  await this.page.route('**/users', async (route: import('playwright').Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (request.method() !== 'POST') return route.continue();
+    this.registrationBody = request.postDataJSON();
+    await route.fulfill({ status: 201, headers: cors, contentType: 'application/hal+json', body: '{}' });
+  });
+});
+
+Then(/^the registration should keep the return address "([^"]*)"$/, async function (returnTo: string) {
+  await expect(this.page.getByText('Check your inbox', { exact: false })).toBeVisible();
+  expect(this.registrationBody.returnTo).toBe(returnTo);
+});

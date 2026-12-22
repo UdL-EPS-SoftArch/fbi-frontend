@@ -7,3 +7,8 @@ export function loginPath(returnTo: string): string {
 export function safeReturnTo(value: string): string | null {
     return /^\/(?![/\\])[^\s\\]*$/.test(value) ? value : null;
 }
+
+/** The page to open after logging in: `value` when it is a path of this site, the home page otherwise. */
+export function sanitizeReturnTo(value: string | null | undefined): string {
+    return (value != null ? safeReturnTo(value) : null) ?? "/";
+}
