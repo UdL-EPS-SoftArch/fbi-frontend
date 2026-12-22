@@ -10,11 +10,12 @@ import { cn } from "@/lib/utils";
 
 export default function Loginbar() {
     // The session itself is restored by AuthProvider; this only shows the result.
-    const {user, loading} = useAuth();
+    const {user, loading, setUser} = useAuth();
 
     function logout() {
         if (!canLeaveForLogout()) return;
         clearCredentials();
+        setUser(null);
         // A full page load, so that nothing of the session survives in memory
         // (React state or pages kept by the router).
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intended full load
@@ -35,7 +36,7 @@ export default function Loginbar() {
                     <span className="truncate">{user.username ?? "User"}</span>
                 </Link>
                 <Button type="button" variant="secondary" size="sm" onClick={logout}>
-                    Logout
+                    Log out
                 </Button>
             </div>
         );
