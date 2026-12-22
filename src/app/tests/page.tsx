@@ -3,11 +3,13 @@ import Link from "next/link";
 import { readPages } from "@/api/halService";
 import { SubjectService } from "@/api/subjectApi";
 import { TestService } from "@/api/testApi";
+import { AccountRequiredDialog } from "@/components/common/accountRequiredDialog";
 import { EmptyState } from "@/components/common/emptyState";
 import { Pagination } from "@/components/common/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { serverAuthProvider } from "@/lib/authProvider";
+import { getOptionalUser } from "@/lib/guards";
 import {
     type CatalogFilters, type CatalogSearchParams, catalogHref, hasCatalogFilters, parseCatalogFilters,
 } from "@/lib/catalogFilters";
@@ -80,12 +82,18 @@ export default async function CatalogPage({ searchParams }: Props) {
     const result = await loadOnServer(catalogHref(filters, page), () => loadCatalog(filters, page));
     if (!result.ok) return result.fallback;
     const { tests, totalPages, subjects } = result.data;
+    const user = await getOptionalUser();
 
     return (
         <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6">
             <header className="flex flex-col gap-3">
                 <h1>Test catalog</h1>
                 <p className="max-w-2xl text-text-2">Every published public test. Search by title and combine filters.</p>
+                {user ? (
+                    <Button asChild variant="primary" className="w-fit"><Link href="/my-tests/new">Create test</Link></Button>
+                ) : (
+                    <AccountRequiredDialog actionLabel="Create test" returnTo="/my-tests/new" variant="primary" size="default"/>
+                )}
             </header>
 
             {/* Keyed by the URL, so the fields follow it when "Clear filters" or the browser's back button change it. */}

@@ -15,7 +15,7 @@ import { UsersService } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { clearCredentials, storeCredentials } from "@/lib/credentials";
-import { safeReturnTo } from "@/lib/returnTo";
+import { ACCOUNT_REQUIRED_MESSAGE, safeReturnTo } from "@/lib/returnTo";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
 
 type FormValues = {
@@ -31,7 +31,7 @@ function AccountNotice() {
     if (returnTo === null || safeReturnTo(returnTo) === null) return null;
     return (
         <p role="status" className="mb-4 border-4 border-cyan-arcade bg-card p-3 text-sm text-foreground">
-            You need an account to continue
+            {ACCOUNT_REQUIRED_MESSAGE}
         </p>
     );
 }
