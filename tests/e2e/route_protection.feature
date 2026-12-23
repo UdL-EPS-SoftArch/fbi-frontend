@@ -35,7 +35,7 @@ Feature: Route protection
   Scenario: A student cannot open the administration area
     Given I open the login page
     When I enter "demo" and "password"
-    Then I should see the user page for "demo"
+    Then I should be logged in as "demo"
     When I visit "/admin"
     Then I should see the heading "Not authorized"
     And I should not see "Administration"
@@ -43,7 +43,7 @@ Feature: Route protection
   Scenario: An administrator can open the administration area
     Given I open the login page
     When I enter "admin" and "password"
-    Then I should see the user page for "admin"
+    Then I should be logged in as "admin"
     When I visit "/admin"
     Then I should see the heading "Administration"
 
