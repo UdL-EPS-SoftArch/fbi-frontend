@@ -55,3 +55,16 @@ Feature: Test detail page
     Given I use a phone screen
     When I open the test detail page
     Then the page should not scroll horizontally
+
+  @custom-test-visibility
+  Scenario: A student with a direct link can take another author's private test
+    Given a published custom test by "admin" with difficulty "EASY" and tags "joins, sql"
+    And the test is made private
+    And I am logged in as a student
+    When I open the test detail page
+    Then the "Start" link should open the take page
+    And the page should not contain the questions or their answers
+    When I click the button "Start"
+    Then I should see the button "Start"
+    When I click the button "Start"
+    Then I see "Which join keeps every row of the left table?" as question 1 of 5
