@@ -14,7 +14,7 @@ Feature: Retro Arcade design system
     Examples:
       | page            |
       | /login          |
-      | /users/register |
+      | /register        |
 
   Scenario: The main call to action has dark text on the accent colour
     When I visit "/"
@@ -34,5 +34,5 @@ Feature: Retro Arcade design system
       | page            |
       | /               |
       | /login          |
-      | /users/register |
+      | /register        |
       | /dev/components |

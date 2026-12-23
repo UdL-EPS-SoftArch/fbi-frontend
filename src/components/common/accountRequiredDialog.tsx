@@ -41,7 +41,7 @@ export function AccountRequiredDialog({ actionLabel, returnTo }: Props) {
                     <Link href={loginPath(returnTo)} className={buttonVariants({ variant: "primary" })}>
                         Log in
                     </Link>
-                    <Link href="/users/register" className={buttonVariants({ variant: "secondary" })}>
+                    <Link href="/register" className={buttonVariants({ variant: "secondary" })}>
                         Register
                     </Link>
                 </DialogFooter>

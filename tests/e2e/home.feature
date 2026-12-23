@@ -14,7 +14,7 @@ Feature: Home page
     And the leaderboard summary should show "demo" with a position and a score
     And the leaderboard summary should show at most 5 entries
     And the link "See full leaderboard" should lead to "/leaderboard"
-    And the link "Register" should lead to "/users/register"
+    And the link "Register" should lead to "/register"
     And the link "Log in" should lead to "/login"
     And I should not see the link "Continue practising"
 

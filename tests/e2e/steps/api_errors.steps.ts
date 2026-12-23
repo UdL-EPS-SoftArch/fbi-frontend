@@ -35,6 +35,10 @@ Given(/^the backend answers "([^"]*)" "([^"]*)" with status (\d+)$/, async funct
   await stubBackend(this, method, path, reply(Number(status), { message: 'java.lang.IllegalStateException' }));
 });
 
+Given('the backend answers registration with conflict message {string}', async function (message: string) {
+  await stubBackend(this, 'POST', '/users', reply(409, message ? { message } : {}));
+});
+
 Given(/^the backend rate limits "([^"]*)" "([^"]*)" for (\d+) seconds$/, async function (method: string, path: string, seconds: string) {
   await stubBackend(this, method, path, reply(429,
     { status: 429, code: 'RATE_LIMITED', message: 'Too many requests' }, { 'retry-after': seconds }));
@@ -57,6 +61,7 @@ When('I submit a registration', async function () {
   await this.page.fill('#username', 'someone');
   await this.page.fill('#email', 'someone@sample.app');
   await this.page.fill('#password', 'password123');
+  await this.page.fill('#confirmation', 'password123');
   await this.page.getByRole('checkbox', { name: 'I accept the Terms of Use and Privacy Policy' }).check();
   await this.page.click('button[type="submit"]');
 });

@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { checkPassword } from "@/lib/passwordPolicy";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
 
 type FormValues = { password: string; confirmation: string };
@@ -20,14 +21,6 @@ type FormValues = { password: string; confirmation: string };
 type Step = "checking" | "form" | "expired" | "changed";
 
 const POLICY = "Use at least 8 characters, different from your current password.";
-
-/** The password policy of the backend: 8 characters or more, and at most 72 bytes (BCrypt). */
-function checkPassword(password: string) {
-    if (!password.trim()) return "Password is required";
-    if (password.length < 8) return "Use at least 8 characters";
-    if (new TextEncoder().encode(password).length > 72) return "This password is too long";
-    return true;
-}
 
 function ResetPassword({ token }: { token: string }) {
     const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<FormValues>();
