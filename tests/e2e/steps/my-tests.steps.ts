@@ -123,6 +123,7 @@ Then('my withdrawn test offers no edit, publish or visibility action', async fun
   const withdrawn = this.myTestsFixture.rows.find((test: TestRow) => test.badge === 'Withdrawn')!;
   const item = row(this.page, withdrawn.title);
   await expect(item).toBeVisible();
+  await expect(item.getByRole('switch')).toHaveCount(0);
   const action = /edit|publish|visibility|make (public|private)/i;
   for (const role of ['button', 'link', 'combobox', 'menuitem', 'switch'] as const) {
     await expect(item.getByRole(role, { name: action })).toHaveCount(0);

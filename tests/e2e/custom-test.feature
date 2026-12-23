@@ -202,3 +202,38 @@ Feature: Create and publish a custom test
       | action            |
       | Publication check |
       | Publish           |
+
+  @custom-test-visibility
+  Scenario Outline: An author changes the visibility of a published custom test
+    Given I use a <screen> screen
+    And I am logged in as a student
+    And my published custom test has 1 submitted attempts and 1 in progress
+    When I visit "/my-tests"
+    And I select the My tests status "Published"
+    Then my custom test has the badge "Published · Public"
+    And the visibility switch explains private access
+    And the My tests list fits on the screen
+    And my custom test is visible in public listings
+    When I change my custom test visibility to "Private"
+    Then my custom test has the badge "Published · Private"
+    When I reload the page
+    Then my custom test has the badge "Published · Private"
+    And my custom test is absent from public listings
+    And the submitted attempts keep their saved scores
+    When I open the custom test's detail page
+    Then I should see "Continue"
+    When I visit "/my-tests"
+    And I select the My tests status "Published"
+    And I change my custom test visibility to "Public"
+    Then my custom test has the badge "Published · Public"
+    When I reload the page
+    Then my custom test has the badge "Published · Public"
+    And my custom test is visible in public listings
+    And the submitted attempts keep their saved scores
+    When I open the custom test's detail page
+    Then I should see "Continue"
+
+    Examples:
+      | screen  |
+      | desktop |
+      | phone   |

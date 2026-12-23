@@ -231,7 +231,7 @@ Because the model stores integer \`TEST_ATTEMPT.score\` and \`QUESTION.score\`, 
 
 \| \`draft\` \| \`false\` \| Work in progress, visible to its author and authorized administrators only \|
 
-\| \`published\` \| \`false\` \| Private custom test; its author can use it, other students cannot browse or take it \|
+\| \`published\` \| \`false\` \| Private custom test; signed-in users with its direct link can take it, and it is hidden from public listings \|
 
 \| \`published\` \| \`true\` \| Publicly visible test; authenticated users can take it and visitors can inspect public details \|
 

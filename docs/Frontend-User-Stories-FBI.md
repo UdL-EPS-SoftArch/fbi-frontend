@@ -23,7 +23,7 @@ Some backend user stories disagree with `Context-FBI.md` §2.4. These frontend s
 | Which attempt counts | First attempt only (US-EST-05, US-EST-49) | **Decided: first attempt only** (UdL-EPS-SoftArch/fbi-API#211). Retakes are practice and never change the leaderboard; this overrides the personal best of §2.4.2 |
 | Tie-breakers | "Who reached the score first" (US-COM-06, US-COM-10) | Fewer counted (first) attempts, then less cumulative time on them, then shared rank; ordered by `username` for display (as the backend calculates them, fbi-API#211) |
 | Leaderboard periods | Period filter and closing periods (US-COM-07, US-ADM-18, US-EST-06) | Lifetime rankings; periods and resets are **future scope** (§2.4.2) |
-| Private custom test | Link-only for logged-in users (US-EST-38, US-COM-05) | `published` + `is_public=false` is usable **by its author only** (§2.4.4). The table in §2.4.4 is followed until the open question in US-EST-38 is resolved |
+| Private custom test | Link-only for logged-in users (US-EST-38, US-COM-05) | **Decided: link-only for authenticated users** (US-EST-38). Private published tests are hidden from public listings (§2.4.4) |
 | Test versioning | Each attempt keeps the version taken (US-ADM-31, US-EST-44) | Only stored **scores** are preserved; old question text is not reconstructable (§2.4.5) |
 | Notifications, moderation reason | Delivered in-app and by email (US-EST-34, US-EST-47, US-ADM-32) | No notification or reason storage in the model yet. The UI must **not** claim a notification was sent (§2.4.9) |
 | Profile privacy settings | Opt-in full name/email, private profile, anonymous (US-EST-42, US-EST-46) | No persistent settings yet. Keep full name and email private, and don't show toggles that save nothing (§2.4.7) |
@@ -768,7 +768,7 @@ so that I can decide whether to take it.
 - [ ] Given a published public test, then I see title, subject, year, type, number of questions and, for custom tests, the author's username (plus difficulty and tags if available).  
 - [ ] Given I am a visitor, when I click "Take test", then I see the "account required" message with Log in and Register (FE-AUT-04).  
 - [ ] Given I am logged in, then I see "Start" or, if I have an attempt in progress, "Continue" (FE-EST-45), plus my personal best if I have one (FE-EST-35).  
-- [ ] Edge case: A draft, withdrawn or private test (when I'm not its author) shows "Test not available".
+- [ ] Edge case: A draft or withdrawn test that I cannot access, or a private published test opened by a visitor, shows "Test not available". A logged-in user can open a private published test using its direct link.
 
 #### Technical Notes
 
@@ -2358,18 +2358,18 @@ so that I control who can find and take it.
 - Backend: US-EST-38, Context §2.4.4  
 - Problem: There's no visibility control.  
 - Expected behavior: A Public/Private switch on published custom tests.  
-- Dependency: If the team decides Private means link-only (open question in US-EST-38), update the explanatory text and the detail-page rule in FE-COM-05.
+- Dependency: Private means link-only for authenticated users (US-EST-38). FE-COM-05 follows this access rule.
 
 #### Acceptance Criteria
 
 - [ ] Given a public test, when I switch it to Private, then it disappears from the catalog, search, subject pages and my public profile.  
 - [ ] Given a private test, when I switch it to Public, then it appears in those places again.  
-- [ ] Given the switch, then it explains what Private means (only you can use it, per Context §2.4.4).  
+- [ ] Given the switch, then it explains what Private means (hidden from public listings; signed-in users with the direct link can take it, per Context §2.4.4).
 - [ ] Edge case: Withdrawn tests have no visibility switch; changing visibility never affects stored attempts.
 
 #### Technical Notes
 
-- Service: `TestService.setVisibility(id, isPublic)` (PATCH `is_public`).  
+- Service: `TestService.setVisibility(id, isPublic)` (PATCH `isPublic`).
 - E2E: in `custom-test.feature`.
 
 #### Scope
