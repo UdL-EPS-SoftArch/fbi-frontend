@@ -10,19 +10,40 @@ Feature: Registration
     Then I should see "Check your email to verify your account"
     And the registration request should only have carried the username, email, password and terms
 
-  Scenario: A taken username is shown on its field with ways to get back in
+  Scenario Outline: An existing account offers ways to get back in
     When I visit "/register"
-    And I fill in the registration with the username "demo" and a new email
+    And I fill in the registration with <duplicate>
     And I submit the registration form
-    Then I should see "This public name is already taken" next to the "username" field
+    Then I should see "Choose another username or email, or access your existing account."
+    And the link "Log in" should lead to "/login"
+    And the link "Recover password" should lead to "/forgot-password"
+    And I should not see "Check your email to verify your account"
+
+    Examples:
+      | duplicate                                         |
+      | the username "demo" and a new email               |
+      | a new username and the email "demo@sample.app"    |
+
+  Scenario Outline: A conflict identifying a field is shown next to that field
+    Given the backend answers registration with conflict message "<message>"
+    When I visit "/register"
+    And I fill in the registration as a new student
+    And I submit the registration form
+    Then I should see "<message>" next to the "<field>" field
     And the link "Log in" should lead to "/login"
     And the link "Recover password" should lead to "/forgot-password"
 
-  Scenario: A taken email is shown on its field with ways to get back in
+    Examples:
+      | message                           | field    |
+      | This public name is already taken | username |
+      | This email cannot be used         | email    |
+
+  Scenario: A conflict without a reason is shown as a form error
+    Given the backend answers registration with conflict message ""
     When I visit "/register"
-    And I fill in the registration with a new username and the email "demo@sample.app"
+    And I fill in the registration as a new student
     And I submit the registration form
-    Then I should see "This email cannot be used" next to the "email" field
+    Then I should see the alert "This username or email is already in use."
     And the link "Log in" should lead to "/login"
     And the link "Recover password" should lead to "/forgot-password"
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Controller, useForm, type SubmitHandler } from "react-hook-form";
-import { toApiError, type ApiError } from "@/api/apiError";
+import { ApiError, toApiError } from "@/api/apiError";
 import { registerUser } from "@/api/userApi";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -53,9 +53,16 @@ export default function RegistrationPage() {
         } catch (err) {
             const failure = toApiError(err);
             if (failure.status === 409) {
-                // The backend names the taken value in its message, not in a field.
-                setError(/public name/i.test(failure.message) ? "username" : "email",
-                    { type: "server", message: failure.message }, { shouldFocus: true });
+                // A deployed backend may return a 409 without a field or a reason.
+                if (failure.fieldErrors.username || failure.fieldErrors.email) {
+                    applyFieldErrors(failure, setError, FIELDS);
+                } else if (/public name/i.test(failure.message)) {
+                    setError("username", { type: "server", message: failure.message }, { shouldFocus: true });
+                } else if (/email cannot be used/i.test(failure.message)) {
+                    setError("email", { type: "server", message: failure.message }, { shouldFocus: true });
+                } else {
+                    setApiError(new ApiError({ status: 409, message: "This username or email is already in use." }));
+                }
                 setTaken(true);
                 return;
             }
@@ -174,10 +181,13 @@ export default function RegistrationPage() {
                             </div>
 
                             {taken && (
-                                <p className="flex flex-wrap gap-x-4">
-                                    <Link href="/login" className="text-cyan-arcade underline">Log in</Link>
-                                    <Link href="/forgot-password" className="text-cyan-arcade underline">Recover password</Link>
-                                </p>
+                                <div className="grid gap-2">
+                                    <p>Choose another username or email, or access your existing account.</p>
+                                    <p className="flex flex-wrap gap-x-4">
+                                        <Link href="/login" className="text-cyan-arcade underline">Log in</Link>
+                                        <Link href="/forgot-password" className="text-cyan-arcade underline">Recover password</Link>
+                                    </p>
+                                </div>
                             )}
 
                             <Button type="submit" className="mt-2" disabled={isSubmitting || secondsLeft > 0}>

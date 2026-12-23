@@ -34,6 +34,10 @@ Given(/^the backend answers "([^"]*)" "([^"]*)" with status (\d+)$/, async funct
   await stubBackend(this, method, path, reply(Number(status), { message: 'java.lang.IllegalStateException' }));
 });
 
+Given('the backend answers registration with conflict message {string}', async function (message: string) {
+  await stubBackend(this, 'POST', '/users', reply(409, message ? { message } : {}));
+});
+
 Given(/^the backend rate limits "([^"]*)" "([^"]*)" for (\d+) seconds$/, async function (method: string, path: string, seconds: string) {
   await stubBackend(this, method, path, reply(429,
     { status: 429, code: 'RATE_LIMITED', message: 'Too many requests' }, { 'retry-after': seconds }));
