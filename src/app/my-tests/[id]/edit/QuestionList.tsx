@@ -153,7 +153,7 @@ export function QuestionList<Q extends QuestionRow>({
     const message = errors.statement?.message;
     const rows = questions.map(question => ({ question, score: scoreValue ? scoreValue(question) : question.score }));
     return (
-        <section aria-label="Questions" className="grid min-w-0 gap-4">
+        <section id="questions" tabIndex={-1} aria-label="Questions" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2>Questions</h2>
                 <Button ref={addTrigger} type="button" disabled={blocked}
@@ -166,7 +166,7 @@ export function QuestionList<Q extends QuestionRow>({
                     {rows.map(({ question, score }, index) => {
                         const incomplete = isIncomplete?.(question);
                         return (
-                            <li key={question.id} className={`grid min-w-0 gap-3 border-2 bg-card p-4 ${incomplete ? "border-yellow-arcade" : "border-edge"}`}>
+                            <li key={question.id} id={`question-${question.id}`} tabIndex={-1} className={`grid min-w-0 gap-3 border-2 bg-card p-4 ${incomplete ? "border-yellow-arcade" : "border-edge"}`}>
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <p className="font-semibold">Question {index + 1}</p>
                                     {score === 0 && <p className="text-sm font-semibold">Not scored</p>}

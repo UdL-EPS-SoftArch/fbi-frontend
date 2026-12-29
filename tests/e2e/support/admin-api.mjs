@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-export const API = 'http://127.0.0.1:8080';
+export const API = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8080';
 const adminAuth = `Basic ${Buffer.from('admin:password').toString('base64')}`;
 const studentAuth = `Basic ${Buffer.from('demo:password').toString('base64')}`;
 
@@ -60,6 +60,10 @@ export async function createCustomTest(request, subject, title, { published = fa
   const content = await addPublicationQuestions(request, auth, test.uri);
   await apiRequest(request, auth, test.uri, 'PATCH', { status: 'PUBLISHED', isPublic: true });
   return { ...test, ...content };
+}
+
+export function addStudentPublicationQuestions(request, test) {
+  return addPublicationQuestions(request, studentAuth, test);
 }
 
 async function addPublicationQuestions(request, auth, test, incomplete = false) {

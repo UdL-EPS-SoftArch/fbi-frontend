@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import type { APIRequestContext, Page } from 'playwright';
 
 const APP = 'http://localhost:3000';
-const API = 'http://127.0.0.1:8080';
+import { API } from '../support/admin-api.mjs';
 /** Tests per catalog page (src/app/tests/page.tsx). */
 const PAGE_SIZE = 12;
 

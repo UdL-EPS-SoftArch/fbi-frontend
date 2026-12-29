@@ -48,6 +48,16 @@ export function AuthProvider({ children, }: Readonly<{ children: React.ReactNode
         };
     }, []);
 
+    // A page restored from the browser's back/forward memory keeps the data it had, so one of a user who has
+    // logged out since would still be on screen. Reloading it makes the server check the session again.
+    useEffect(() => {
+        function reloadIfRestored(event: PageTransitionEvent) {
+            if (event.persisted) window.location.reload();
+        }
+        window.addEventListener("pageshow", reloadIfRestored);
+        return () => window.removeEventListener("pageshow", reloadIfRestored);
+    }, []);
+
     return (
         <AuthContext.Provider value={{ user, setUser, loading }}>
             {children}

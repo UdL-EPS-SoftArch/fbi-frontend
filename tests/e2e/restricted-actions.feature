@@ -10,7 +10,7 @@ Feature: Account required for restricted actions
     Then I should see the dialog "Account required"
     And the dialog should mention "You need an account to continue"
     And the dialog should link "Log in" to "/login?returnTo=%2Fmy-tests%2Fnew"
-    And the dialog should link "Register" to "/users/register?returnTo=%2Fmy-tests%2Fnew"
+    And the dialog should link "Register" to "/register?returnTo=%2Fmy-tests%2Fnew"
 
   Scenario: The login page repeats the message and brings the visitor back
     Given I am a visitor

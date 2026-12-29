@@ -2,7 +2,7 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import type { APIRequestContext } from 'playwright';
 
-const API = 'http://127.0.0.1:8080';
+import { API } from '../support/admin-api.mjs';
 const SUBJECT_NAME = 'E2E HAL subject';
 const TEST_TITLE = 'E2E HAL test';
 

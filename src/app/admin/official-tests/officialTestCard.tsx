@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { toApiError, type PublicationRequirement } from "@/api/apiError";
+import { PublicationChecklist } from "@/components/test-editor/PublicationChecklist";
 import { TestService } from "@/api/testApi";
 import { ConfirmDialog } from "@/components/common/confirmDialog";
 import { StatusBadge } from "@/components/common/statusBadge";
@@ -15,21 +16,20 @@ type Props = Pick<TestEntity, "title" | "status"> & { id: string };
 
 export function OfficialTestCard({ id, title, status: initialStatus }: Props) {
     const headingId = useId();
-    const checklistId = useId();
     const redirectForError = useApiErrorRedirect();
     const running = useRef(false);
     const [status, setStatus] = useState(initialStatus);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string>();
-    const [failures, setFailures] = useState<PublicationRequirement[]>([]);
+    const [requirements, setRequirements] = useState<PublicationRequirement[]>([]);
 
     async function publish(confirmed: boolean) {
         if (running.current || status !== "DRAFT") return;
         running.current = true;
         setPending(true);
         setError(undefined);
-        setFailures([]);
+        setRequirements([]);
         try {
             const tests = new TestService(clientAuthProvider());
             if (!confirmed) {
@@ -46,11 +46,12 @@ export function OfficialTestCard({ id, title, status: initialStatus }: Props) {
             }
             const published = await tests.publishOfficialTest(id, confirmed);
             setStatus(published.status);
+            setRequirements((await tests.getPublicationCheck(id)).requirements);
         } catch (failure) {
             const apiError = toApiError(failure);
             if (redirectForError(apiError)) return;
-            const failedRules = apiError.publicationRequirements?.filter(rule => !rule.passed) ?? [];
-            if (failedRules.length > 0) setFailures(failedRules);
+            const rules = apiError.publicationRequirements ?? [];
+            if (rules.length > 0) setRequirements(rules);
             else setError(apiError.userMessage);
         } finally {
             running.current = false;
@@ -91,13 +92,8 @@ export function OfficialTestCard({ id, title, status: initialStatus }: Props) {
                     />
                 </>
             )}
-            {failures.length > 0 && (
-                <section aria-labelledby={checklistId} className="grid gap-2 border-2 border-edge p-3">
-                    <h4 id={checklistId} role="alert">Publication checklist</h4>
-                    <ul className="list-disc space-y-1 break-words pl-5">
-                        {failures.map((rule, index) => <li key={`${rule.code}-${index}`}>{rule.message}</li>)}
-                    </ul>
-                </section>
+            {requirements.length > 0 && (
+                <PublicationChecklist requirements={requirements} editorPath={`/admin/official-tests/${id}/edit`} fieldPrefix="official-"/>
             )}
             {error && <p role="alert" className="break-words text-danger-text">{error}</p>}
         </article>
