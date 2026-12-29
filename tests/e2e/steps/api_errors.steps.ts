@@ -1,3 +1,4 @@
+import { API } from '../support/admin-api.mjs';
 import { Given, When, Then, IWorld } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import type { Route } from 'playwright';
@@ -15,7 +16,7 @@ const CORS = {
 /** Replaces the browser's calls to the backend (port 8080) for one method and path. */
 async function stubBackend(world: IWorld, method: string, path: string, answer: (route: Route) => Promise<void>) {
   world.backendCalls = 0;
-  await world.page.route((url: URL) => url.port === '8080' && url.pathname === path, async (route: Route) => {
+  await world.page.route((url: URL) => url.port === new URL(API).port && url.pathname === path, async (route: Route) => {
     const requested = route.request().method();
     if (requested === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (requested !== method) return route.continue();
@@ -32,6 +33,10 @@ function reply(status: number, body: object, headers: Record<string, string> = {
 
 Given(/^the backend answers "([^"]*)" "([^"]*)" with status (\d+)$/, async function (method: string, path: string, status: string) {
   await stubBackend(this, method, path, reply(Number(status), { message: 'java.lang.IllegalStateException' }));
+});
+
+Given('the backend answers registration with conflict message {string}', async function (message: string) {
+  await stubBackend(this, 'POST', '/users', reply(409, message ? { message } : {}));
 });
 
 Given(/^the backend rate limits "([^"]*)" "([^"]*)" for (\d+) seconds$/, async function (method: string, path: string, seconds: string) {
@@ -56,6 +61,7 @@ When('I submit a registration', async function () {
   await this.page.fill('#username', 'someone');
   await this.page.fill('#email', 'someone@sample.app');
   await this.page.fill('#password', 'password123');
+  await this.page.fill('#confirmation', 'password123');
   await this.page.getByRole('checkbox', { name: 'I accept the Terms of Use and Privacy Policy' }).check();
   await this.page.click('button[type="submit"]');
 });

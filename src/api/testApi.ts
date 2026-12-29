@@ -1,3 +1,4 @@
+import type { PublicationRequirement } from "./apiError";
 import type { Resource } from "halfred";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { PageParams, PageResult } from "@/types/page";
@@ -37,6 +38,9 @@ export class TestService extends HalService<Test> {
     }
     updateTest(test: Test | string, changes: Partial<TestInput>, etag?: string): Promise<Test> {
         return this.update(test, changes, etag);
+    }
+    publish(id: string, isPublic: boolean): Promise<Test> {
+        return this.updateTest(id, { status: "PUBLISHED", isPublic });
     }
     replaceTest(test: Test | string, payload: TestInput): Promise<Test> { return this.replace(test, payload); }
     deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
@@ -91,6 +95,11 @@ export class TestService extends HalService<Test> {
         const changes = { status: "PUBLISHED", isPublic: true };
         const resource = await patchHal(confirmed ? `${path}?confirmed=true` : path, changes, this.authProvider);
         return mergeHal<Test>(resource ?? await getHal(path, this.authProvider));
+    }
+
+    async getPublicationCheck(id: string): Promise<{ publishable: boolean; requirements: PublicationRequirement[] }> {
+        const test = await this.getTestById(id);
+        return mergeHal(await getHal(test.link("publicationCheck").href, this.authProvider));
     }
 
     // HAL links

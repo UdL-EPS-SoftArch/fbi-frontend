@@ -38,12 +38,14 @@ Feature: Edit my custom test
     When I open the custom test editor directly
     Then I should see "Not authorized"
 
+  @publication-checklist
   Scenario: The editor shows why a published test cannot be saved
     Given I am logged in as a student
     And my published custom test has 0 submitted attempts and 0 in progress
     When I open the custom test editor directly
     And I clear the custom test title
-    And I click the button "Save changes"
+    And I request the publication results with "Save changes"
     Then the publication checklist shows "The test needs a title" and links to the Title field
+    And the checklist matches every rule returned by the server
     When I reload the page
     Then the custom test editor shows the original title

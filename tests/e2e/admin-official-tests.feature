@@ -34,19 +34,37 @@ Feature: Manage official tests
     Then the official test should be "Published"
     And the official test should be in the public catalog
 
+  @publication-checklist
   Scenario: An incomplete official test stays in draft and shows all failing rules
     Given an incomplete official draft without a recorded review
     When I open "Official tests" from the administration sidebar
     And I open the official draft's subject
     And I publish the official test
+    And I track the publication response
     And I confirm official publication
-    Then the official publication checklist should show:
+    Then the checklist matches every rule returned by the server
+    And the official publication checklist should show:
       | Question 1 needs at least two answer options |
       | Question 1 has no correct answer             |
     And the official test should be "Draft"
+    When I follow the failure "Question 1 has no correct answer"
+    Then question 1 is in view and focused
     When I reload the page
+    And I visit "/admin"
+    And I open "Official tests" from the administration sidebar
+    And I open the official draft's subject
     Then the official test should be "Draft"
     And the official test should be absent from the public catalog
+
+  @publication-checklist
+  Scenario: An administrator checks the official draft from the phone editor
+    Given I use a phone screen
+    And an incomplete official draft without a recorded review
+    When I open the official test editor directly
+    And I request the publication results with "Publication check"
+    Then the checklist matches every rule returned by the server
+    When I follow the failure "Question 1 has no correct answer"
+    Then question 1 is in view and focused
 
   @official-test-edit
   Scenario Outline: An official test without submitted attempts saves directly

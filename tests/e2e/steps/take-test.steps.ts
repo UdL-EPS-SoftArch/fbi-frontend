@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import type { APIRequestContext, Page, Request, Route } from 'playwright';
 
 const APP = 'http://localhost:3000';
-const API = 'http://127.0.0.1:8080';
+import { API } from '../support/admin-api.mjs';
 const FIRST_QUESTION = 'Which planet is closest to the Sun?';
 // Field names that would reveal the solution. Quotes may be escaped inside the page's embedded data.
 const CORRECTNESS = /isCorrect|is_correct|awardedScore|correctOption|correctAnswer|correctCount|\\?"correct\\?"\s*:/;

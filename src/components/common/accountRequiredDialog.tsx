@@ -46,6 +46,7 @@ export function AccountRequiredDialog({ actionLabel, returnTo, variant = "highli
                         Log in
                     </Link>
                     <Link href={registerPath(returnTo)} className={buttonVariants({ variant: "secondary" })}>
+                    <Link href="/register" className={buttonVariants({ variant: "secondary" })}>
                         Register
                     </Link>
                 </DialogFooter>
