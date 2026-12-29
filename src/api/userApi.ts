@@ -14,6 +14,11 @@ export async function registerUser(registration: Registration): Promise<void> {
     await postHal('/users', registration, anonymousAuthProvider);
 }
 
+/** Deletes the logged-in user's account (US-EST-48): 400 for a wrong password, 409 for the last administrator. */
+export async function deleteAccount(password: string, authProvider: AuthProvider): Promise<void> {
+    await postHal('/account-deletions', { password }, authProvider);
+}
+
 export async function verifyEmail(token: string): Promise<void> {
     await postHal('/email-verifications', { token }, anonymousAuthProvider);
 }
