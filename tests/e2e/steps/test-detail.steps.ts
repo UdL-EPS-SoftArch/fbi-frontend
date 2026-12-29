@@ -92,7 +92,8 @@ Then(/^the dialog should offer "([^"]*)" back to the test and "([^"]*)"$/, async
   const dialog = this.page.getByRole('dialog');
   await expect(dialog.getByRole('link', { name: login, exact: true }))
     .toHaveAttribute('href', `/login?returnTo=${encodeURIComponent(this.detailTest.uri)}`);
-  await expect(dialog.getByRole('link', { name: register, exact: true })).toHaveAttribute('href', '/register');
+  await expect(dialog.getByRole('link', { name: register, exact: true }))
+    .toHaveAttribute('href', `/register?returnTo=${encodeURIComponent(this.detailTest.uri)}`);
 });
 
 Then(/^the "([^"]*)" link should open the take page$/, async function (name: string) {
