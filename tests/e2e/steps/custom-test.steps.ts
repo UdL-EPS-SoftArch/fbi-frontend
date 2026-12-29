@@ -239,3 +239,46 @@ Then(/^my custom test is (visible|absent) in the catalog$/, async function (visi
     await expect(title).toHaveCount(0);
   }
 });
+
+function visibilitySwitch(page: Page, title: string) {
+  return page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+    .getByRole('switch', { name: 'Test visibility', exact: true });
+}
+
+Then('the visibility switch explains private access', async function () {
+  const control = visibilitySwitch(this.page, this.customTestFixture.title);
+  await expect(control).toHaveAccessibleDescription(/private.*signed-in users.*link/i);
+  await expect(control).toBeChecked();
+});
+
+When('I change my custom test visibility to {string}', async function (visibility: string) {
+  const control = visibilitySwitch(this.page, this.customTestFixture.title);
+  await expect(control).toBeEnabled();
+  await control.click();
+  await expect(control).toBeChecked({ checked: visibility === 'Public' });
+  await expect(control).toBeEnabled();
+});
+
+Then(/^my custom test is (absent from|visible in) public listings$/, { timeout: 45_000 }, async function (visibility: string) {
+  const { title, subjectUri } = this.customTestFixture;
+  const subjectId = subjectUri.split('/').at(-1);
+  const visitor = await this.browser.newPage();
+  try {
+    const visible = visibility === 'visible in';
+    const listings = [
+      { url: `/tests?subject=${subjectId}`, heading: 'Test catalog', role: 'heading' as const },
+      { url: `/tests?q=${encodeURIComponent(title)}`, heading: 'Test catalog', role: 'heading' as const },
+      { url: subjectUri, heading: 'Published tests', role: 'link' as const },
+      { url: '/profiles/demo', heading: 'Published tests', role: 'link' as const },
+    ];
+    for (const { url, heading, role } of listings) {
+      await visitor.goto(`${APP}${url}`);
+      await expect(visitor.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      const test = visitor.getByRole(role, { name: title, exact: true });
+      if (visible) await expect(test).toBeVisible();
+      else await expect(test).toHaveCount(0);
+    }
+  } finally {
+    await visitor.close();
+  }
+});

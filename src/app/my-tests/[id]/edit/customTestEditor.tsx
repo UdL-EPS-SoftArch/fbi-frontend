@@ -280,7 +280,7 @@ export function CustomTestEditor({ id, details, subjectChoices, submittedAttempt
                                     <RadioGroupItem id={privateId} value="private" aria-describedby={`${privateId}-description`} className="mt-1"/>
                                     <div className="grid gap-1">
                                         <Label htmlFor={privateId}>Private</Label>
-                                        <p id={`${privateId}-description`} className="text-sm text-text-2">Only you can access it.</p>
+                                        <p id={`${privateId}-description`} className="text-sm text-text-2">Only signed-in users with the direct link can open and take it. It is hidden from public listings.</p>
                                     </div>
                                 </div>
                             </RadioGroup>

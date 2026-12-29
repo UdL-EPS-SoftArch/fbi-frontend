@@ -27,6 +27,11 @@ export class UserBadgeService extends HalService<UserBadge> {
         return await this.search("findMine", { projection: "myBadge" }, params) as PageResult<MyBadge>;
     }
 
+    /** How many badges the current user has earned (one small request). */
+    async countMyBadges(): Promise<number> {
+        return (await this.getMyBadges({ page: 0, size: 1 })).page.totalElements;
+    }
+
     // HAL links
     getUserBadgeUser(userBadge: UserBadge): Promise<User> { return this.followOne<User>(userBadge, "user"); }
     getUserBadgeBadge(userBadge: UserBadge): Promise<Badge> { return this.followOne<Badge>(userBadge, "badge"); }
