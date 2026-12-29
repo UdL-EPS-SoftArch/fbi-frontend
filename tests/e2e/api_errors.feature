@@ -34,7 +34,7 @@ Feature: Consistent API error handling
 
   Scenario: Field errors are shown next to the form fields
     Given the backend rejects "POST" "/users" with the field error "email" "That email is not valid here"
-    When I visit "/users/register"
+    When I visit "/register"
     And I submit a registration
     Then I should see "That email is not valid here" next to the "email" field
 

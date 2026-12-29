@@ -4,7 +4,7 @@ import type { MyBadge } from "@/types/userBadge";
 import { idOf } from "./takeTest";
 
 /** How the attempt relates to the leaderboard, as decided by the server. */
-export type ResultStanding = "counts" | "practice-retake" | "validation" | "withdrawn" | null;
+export type ResultStanding = "counts" | "practice" | "practice-retake" | "validation" | "withdrawn" | null;
 
 /** Plain values for the results page (FE-EST-03); nothing else of the HAL resources reaches the page. */
 export type AttemptResultView = {
@@ -66,8 +66,8 @@ export function badgesEarnedBy(attempt: TestAttempt, badges: MyBadge[]): string[
 }
 
 function standingOf(attempt: TestAttempt, test: Test | null): ResultStanding {
+    if (test?.testType === "CUSTOM") return "practice";
     if (attempt.attemptType === "VALIDATION") return "validation";
-    if (test?.testType === "CUSTOM") return null;
     if (attempt.withdrawn) return "withdrawn";
     if (attempt.practice) return "practice-retake";
     return attempt.countsForLeaderboard ? "counts" : null;

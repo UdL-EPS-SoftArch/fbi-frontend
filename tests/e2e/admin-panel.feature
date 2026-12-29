@@ -3,7 +3,7 @@ Feature: Administration panel
   Background:
     Given I open the login page
     When I enter "admin" and "password"
-    Then I should see the user page for "admin"
+    Then I should be logged in as "admin"
 
   Scenario: An administrator reaches each section from the main navigation
     When I open Administration from the main navigation

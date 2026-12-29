@@ -261,3 +261,10 @@ body::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* The pixel frame of a field sticks out 4px: keep its label clear of it. */
+[data-slot="label"]:has(+ [data-slot="input"]),
+[data-slot="label"]:has(+ [data-slot="textarea"]),
+[data-slot="label"]:has(+ [data-slot="select-trigger"]) {
+  margin-bottom: 0.5rem;
+}

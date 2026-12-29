@@ -23,7 +23,7 @@ async function api(request: APIRequestContext, username: string, path: string, m
 }
 
 /** Five questions of 1 point; the first one is "closest to the Sun" with Mercury (correct) and Venus. */
-async function createTest(request: APIRequestContext, author: string, testType: 'OFFICIAL' | 'CUSTOM') {
+async function createTest(request: APIRequestContext, author: string, testType: 'OFFICIAL' | 'CUSTOM', isPublic = true) {
   const stamp = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const subject = await api(request, 'admin', '/subjects', 'POST', { name: `Take subject ${stamp}` });
   const test = await api(request, author, '/tests', 'POST', {
@@ -37,7 +37,7 @@ async function createTest(request: APIRequestContext, author: string, testType: 
     await api(request, author, '/answerOptions', 'POST', { optionText: right, isCorrect: true, orderIndex: 1, question: question.uri });
     await api(request, author, '/answerOptions', 'POST', { optionText: wrong, isCorrect: false, orderIndex: 2, question: question.uri });
   }
-  await api(request, author, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic: true });
+  await api(request, author, `${test.uri}?confirmed=true`, 'PATCH', { status: 'PUBLISHED', isPublic });
   return test.uri as string;
 }
 
@@ -71,6 +71,10 @@ Given('a published official test with 5 questions', async function () {
 
 Given(/^a published custom test with 5 questions by "([^"]*)"$/, async function (author: string) {
   this.takeTest = await createTest(this.page.request, author, 'CUSTOM');
+});
+
+Given(/^a privately published custom test with 5 questions by "([^"]*)"$/, async function (author: string) {
+  this.takeTest = await createTest(this.page.request, author, 'CUSTOM', false);
 });
 
 Given('the student has started the test', async function () {
@@ -287,4 +291,33 @@ When('I continue the test from my history', async function () {
 Then('I see {string} as question {int} of {int}', async function (statement: string, position: number, total: number) {
   await expect(this.page.getByRole('heading', { name: `Question ${position} of ${total}`, exact: true })).toBeVisible();
   await expect(this.page.getByText(statement, { exact: true })).toBeVisible();
+});
+
+When('I press {string} on the take page', async function (name: string) {
+  const page: Page = this.page;
+  await expect(page).toHaveURL(`${APP}${this.takeTest}/take`);
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('radio').first()).toBeVisible();
+});
+
+When('I open my published private test', async function () {
+  const page: Page = this.page;
+  const item = page.getByRole('list', { name: 'My custom tests' }).getByRole('listitem').filter({
+    has: page.getByRole('heading', { name: await testTitle(page, this.takeTest), exact: true }),
+  });
+  await expect(item.getByRole('status')).toHaveText('Published · Private');
+  await item.getByRole('link', { name: 'Edit', exact: true }).click();
+  await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+  await expect(page).toHaveURL(`${APP}${this.takeTest}`);
+});
+
+Then('my history should list {int} practice attempt(s) of the test', async function (count: number) {
+  const page: Page = this.page;
+  const items = page.getByRole('list', { name: 'Submitted attempts' }).getByRole('listitem').filter({
+    has: page.getByRole('link', { name: await testTitle(page, this.takeTest), exact: true }),
+  });
+  await expect(items).toHaveCount(count);
+  for (const item of await items.all()) {
+    await expect(item.getByText('Practice', { exact: true })).toBeVisible();
+  }
 });

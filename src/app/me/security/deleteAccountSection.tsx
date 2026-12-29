@@ -11,9 +11,9 @@ import { clientAuthProvider } from "@/lib/authProvider";
 import { clearCredentials } from "@/lib/credentials";
 
 /** "Delete account" with password confirmation (FE-EST-48). */
-export function DeleteAccountSection({ username }: { username: string }) {
+export function DeleteAccountSection() {
     const router = useRouter();
-    const { setUser } = useAuth();
+    const { user, setUser } = useAuth();
     const [open, setOpen] = useState(false);
 
     async function confirm(password: string) {
@@ -39,7 +39,7 @@ export function DeleteAccountSection({ username }: { username: string }) {
                 open={open}
                 onOpenChange={setOpen}
                 title="Delete your account?"
-                itemName={username}
+                itemName={user?.username ?? "your account"}
                 impact="Your personal data (name, email, bio, avatar, badges and notifications) will be deleted and you will be logged out. Tests you created that have attempts or reports are kept as private tests, and your results stay in the history of the platform. Type your password to confirm."
                 confirmLabel="Delete my account"
                 pendingLabel="Deleting…"

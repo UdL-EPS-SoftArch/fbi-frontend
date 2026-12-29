@@ -42,6 +42,9 @@ export class TestService extends HalService<Test> {
     publish(id: string, isPublic: boolean): Promise<Test> {
         return this.updateTest(id, { status: "PUBLISHED", isPublic });
     }
+    setVisibility(id: string, isPublic: boolean): Promise<Test> {
+        return this.updateTest(id, { isPublic });
+    }
     replaceTest(test: Test | string, payload: TestInput): Promise<Test> { return this.replace(test, payload); }
     deleteTest(test: Test | string): Promise<void> { return this.remove(test); }
 
