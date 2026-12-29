@@ -1,4 +1,4 @@
-import { getHal, mergeHal, mergeHalArray, postHal } from "./halClient";
+import { getHal, mergeHal, mergeHalArray, patchHal, postHal } from "./halClient";
 import { anonymousAuthProvider, type AuthProvider } from "@/lib/authProvider";
 import type { PublicProfile } from "@/types/publicProfile";
 import { User } from "@/types/user";
@@ -8,6 +8,15 @@ export type Registration = {
     email: string;
     password: string;
     acceptTerms: boolean;
+};
+
+/** The only fields a user may change in the profile; the backend rejects role, scores, history and badges. */
+export type ProfileChanges = {
+    username?: string;
+    fullName?: string | null;
+    bio?: string | null;
+    /** A base64 data URI of a JPG, PNG or WebP image of at most 2 MB, or `null` to remove it. */
+    profilePicture?: string | null;
 };
 
 export async function registerUser(registration: Registration): Promise<void> {
@@ -43,6 +52,11 @@ export class UsersService {
         const query = new URLSearchParams({ username });
         const resource = await getHal(`/users/search/publicProfile?${query}`, this.authProvider);
         return resource.original() as unknown as PublicProfile;
+    }
+
+    /** Saves the changes of the user's own profile; a name already in use is answered with 409. */
+    async updateProfile(uri: string, changes: ProfileChanges): Promise<void> {
+        await patchHal(uri, changes, this.authProvider);
     }
 
     async getCurrentUser(): Promise<User|null> {
