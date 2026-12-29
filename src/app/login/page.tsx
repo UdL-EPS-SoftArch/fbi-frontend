@@ -66,18 +66,20 @@ export default function LoginPage() {
         const authorization = `Basic ${btoa(`${username}:${password}`)}`;
         storeCredentials(authorization);
         const service = new UsersService(clientAuthProvider());
-        const user = await service.getCurrentUser();
-        setUser(user);
-        return user;
+        return await service.getCurrentUser();
     }
 
     const onSubmit: SubmitHandler<FormValues> = async (data) => {
         setApiError(null);
         setUnverified(null);
         try {
-            await login(data.username, data.password);
+            const user = await login(data.username, data.password);
             const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-            router.push(await destinationAfterLogin(returnTo));
+            const destination = await destinationAfterLogin(returnTo);
+            // The session is shown (and the page changes) only once the destination is known: showing
+            // it earlier lets the user click elsewhere just before this redirect overrides it.
+            setUser(user);
+            router.push(destination);
         } catch (err) {
             clearCredentials();
             const failure = toApiError(err);
