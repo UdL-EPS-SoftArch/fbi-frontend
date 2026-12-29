@@ -26,7 +26,7 @@ type Props = { testId: string; test: TakeTestView; attempt: TakeAttemptView | nu
 
 export function TakeTest({ testId, test, attempt, retake }: Props) {
     return (
-        <TakeLayout test={test} banner={attempt?.validation && <ValidationNote/>}>
+        <TakeLayout test={test} banner={test.typeLabel === "Official test" && attempt?.validation && <ValidationNote/>}>
             {test.questions.length === 0
                 ? <EmptyState title="This test has no questions"/>
                 : attempt
