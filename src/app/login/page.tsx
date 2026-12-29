@@ -15,13 +15,8 @@ import { UsersService } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { clearCredentials, storeCredentials } from "@/lib/credentials";
-<<<<<<< HEAD
 import { LOGIN_UNVERIFIED, loginFailureMessage } from "@/lib/authMessages";
 import { ACCOUNT_REQUIRED_MESSAGE, safeReturnTo } from "@/lib/returnTo";
-=======
-import { ACCOUNT_REQUIRED_MESSAGE, safeReturnTo } from "@/lib/returnTo";
-import { LOGIN_UNVERIFIED, loginFailureMessage } from "@/lib/authMessages";
->>>>>>> c2ee9cf0835e9fe4b32f456f73129b6e662a5392
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
 import { ResendVerification } from "./resendVerification";
 
