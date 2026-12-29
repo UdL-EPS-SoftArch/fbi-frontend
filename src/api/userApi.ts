@@ -1,3 +1,4 @@
+import { ApiError } from "./apiError";
 import { getHal, mergeHal, mergeHalArray, patchHal, postHal } from "./halClient";
 import { anonymousAuthProvider, type AuthProvider } from "@/lib/authProvider";
 import type { PublicProfile } from "@/types/publicProfile";
@@ -25,7 +26,18 @@ export async function registerUser(registration: Registration): Promise<void> {
 
 /** Deletes the logged-in user's account (US-EST-48): 400 for a wrong password, 409 for the last administrator. */
 export async function deleteAccount(password: string, authProvider: AuthProvider): Promise<void> {
-    await postHal('/account-deletions', { password }, authProvider);
+    try {
+        await postHal('/account-deletions', { password }, authProvider);
+    } catch (error) {
+        // A packaged backend does not send the reason of these two answers, so the status says it.
+        if (error instanceof ApiError && error.status === 400) {
+            throw new ApiError({ status: 400, message: "The password is incorrect" });
+        }
+        if (error instanceof ApiError && error.status === 409) {
+            throw new ApiError({ status: 409, message: "The last administrator cannot delete their account" });
+        }
+        throw error;
+    }
 }
 
 /** Asks for a new verification link; the answer does not say whether the account exists. */

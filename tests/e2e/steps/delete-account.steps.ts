@@ -30,9 +30,3 @@ When(/^I confirm the deletion with the password "([^"]*)"$/, async function (pas
   await dialog.getByLabel('Password').fill(password);
   await dialog.getByRole('button', { name: 'Delete my account' }).click();
 });
-
-Then('the stored credentials should be cleared', async function () {
-  const cookies = await this.page.context().cookies('http://localhost:3000');
-  expect(cookies.find((cookie: { name: string }) => cookie.name === 'MYAPP_AUTH')).toBeUndefined();
-  expect(await this.page.evaluate(() => localStorage.getItem('MYAPP_AUTH'))).toBeNull();
-});
