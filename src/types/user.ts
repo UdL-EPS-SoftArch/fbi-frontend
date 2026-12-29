@@ -10,6 +10,8 @@ export interface UserEntity {
     email?: string;
     password?: string;
     authorities?: AuthorityEntity[];
+    /** Registration date, read-only. */
+    createdAt?: string;
 }
 
 export type User = UserEntity & Resource;

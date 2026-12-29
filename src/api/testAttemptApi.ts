@@ -60,6 +60,12 @@ export class TestAttemptService extends HalService<TestAttempt> {
         return { ...history, items };
     }
 
+    /** How many attempts the authenticated user has submitted (one small request). */
+    async countMySubmitted(): Promise<number> {
+        const history = await this.search("myHistory", { projection: "testHistory" }, { page: 0, size: 1 });
+        return history.page.totalElements;
+    }
+
     /** The user's submitted attempts and best score on one test, or `null` if none was submitted. */
     async getMyProgressOnTest(testUri: string): Promise<TestProgress | null> {
         const query = new URLSearchParams({ test: testUri });

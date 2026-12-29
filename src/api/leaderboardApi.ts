@@ -2,6 +2,7 @@ import type { AuthProvider } from "@/lib/authProvider";
 import type { Leaderboard, LeaderboardSummary } from "@/types/leaderboard";
 import type { PageParams, PageResult } from "@/types/page";
 import type { Subject } from "@/types/subject";
+import type { User } from "@/types/user";
 import { getHal, mergeHalArray } from "./halClient";
 import { HalService } from "./halService";
 
@@ -35,6 +36,18 @@ export class LeaderboardService extends HalService<Leaderboard> {
     async getGlobalSummary(): Promise<LeaderboardSummary[]> {
         const resource = await getHal("/leaderboardSummary", this.authProvider);
         return mergeHalArray<LeaderboardSummary>(resource.embeddedArray("leaderboards") || []);
+    }
+
+    /** The current positions of a user: the global one and one per subject ranked in (FE-EST-29). */
+    async getPositionsOfUser(user: User): Promise<{ label: string; global: boolean; rank: number }[]> {
+        const entries = await this.search("findByUser", { user: user.uri ?? "" }, { size: 100 });
+        const positions = await Promise.all(entries.items.map(async entry => {
+            const global = entry.leaderboardType === "GLOBAL";
+            const label = global ? "Global" : await this.getLeaderboardSubject(entry).then(subject => subject.name, () => "Subject");
+            return { label, global, rank: entry.rank ?? 0 };
+        }));
+        // Global first, then the subjects by name.
+        return positions.sort((a, b) => Number(b.global) - Number(a.global) || a.label.localeCompare(b.label));
     }
 
     // HAL links
