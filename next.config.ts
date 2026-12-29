@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async redirects() {
+    // The registration page used to live under /users.
+    return [{ source: "/users/register", destination: "/register", permanent: true }];
+  },
 };
 
 export default nextConfig;
