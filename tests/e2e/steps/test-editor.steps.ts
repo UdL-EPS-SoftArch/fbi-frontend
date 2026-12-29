@@ -193,7 +193,7 @@ Then('the answer key tab is unavailable', async function () {
 Then('the login is shown for the answer key editor', async function () {
   await expect(this.page).toHaveURL(url =>
     url.pathname === '/login' && url.searchParams.get('returnTo') === this.answerKeyEditorPath);
-  await expect(this.page.getByLabel('Username', { exact: true })).toBeVisible();
+  await expect(this.page.getByLabel('Username or email', { exact: true })).toBeVisible();
 });
 
 Then('question {int} is highlighted as incomplete', async function (position: number) {

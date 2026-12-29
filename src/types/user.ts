@@ -12,6 +12,10 @@ export interface UserEntity {
     authorities?: AuthorityEntity[];
     /** Registration date, read-only. */
     createdAt?: string;
+    fullName?: string | null;
+    bio?: string | null;
+    /** A base64 data URI. */
+    profilePicture?: string | null;
 }
 
 export type User = UserEntity & Resource;

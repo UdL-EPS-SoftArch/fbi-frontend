@@ -29,6 +29,7 @@ type Loaded =
 
 const STANDING: Record<Exclude<ResultStanding, null>, string> = {
     counts: "Counts for the leaderboard",
+    practice: "Practice – doesn't count for rankings",
     "practice-retake": "Practice retake – doesn't change your leaderboard score",
     validation: "Validation – not competitive",
     withdrawn: "Test withdrawn – not counting",

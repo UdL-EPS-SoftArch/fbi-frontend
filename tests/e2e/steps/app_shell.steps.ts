@@ -18,7 +18,7 @@ Then('the main navigation should show:', async function (table: DataTable) {
 // Waits for the session to be restored first, so that a link which is merely not there yet does not pass.
 Then('the main navigation should not show:', async function (table: DataTable) {
   await expect(this.page.getByRole('link', { name: 'Login', exact: true })
-    .or(this.page.getByRole('button', { name: 'Logout' }))).toBeVisible();
+    .or(this.page.getByRole('button', { name: 'Log out' }))).toBeVisible();
   for (const label of labels(table)) {
     await expect(mainNavigation(this).getByRole('link', { name: label, exact: true })).toHaveCount(0);
   }
@@ -36,7 +36,7 @@ When('I reload the page', async function () {
 
 Then(/^I should be logged in as "([^"]*)"$/, async function (username: string) {
   await expect(this.page.getByRole('banner').getByRole('link', { name: username, exact: true })).toBeVisible();
-  await expect(this.page.getByRole('button', { name: 'Logout' })).toBeVisible();
+  await expect(this.page.getByRole('button', { name: 'Log out' })).toBeVisible();
 });
 
 Given(/^I have stored the credentials "([^"]*)" and "([^"]*)"$/, async function (username: string, password: string) {
@@ -46,7 +46,7 @@ Given(/^I have stored the credentials "([^"]*)" and "([^"]*)"$/, async function 
 
 Then('I should be shown as a visitor', async function () {
   await expect(this.page.getByRole('link', { name: 'Login', exact: true })).toBeVisible();
-  await expect(this.page.getByRole('button', { name: 'Logout' })).toHaveCount(0);
+  await expect(this.page.getByRole('button', { name: 'Log out' })).toHaveCount(0);
 });
 
 Then('the stored credentials should be cleared', async function () {
