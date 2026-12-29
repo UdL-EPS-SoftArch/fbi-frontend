@@ -16,8 +16,10 @@ import { UsersService } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { clearCredentials, storeCredentials } from "@/lib/credentials";
-import { safeReturnTo, sanitizeReturnTo } from "@/lib/returnTo";
+import { LOGIN_UNVERIFIED, loginFailureMessage } from "@/lib/authMessages";
+import { ACCOUNT_REQUIRED_MESSAGE, safeReturnTo, sanitizeReturnTo } from "@/lib/returnTo";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
+import { ResendVerification } from "./resendVerification";
 
 type FormValues = {
     username: string;
@@ -32,7 +34,7 @@ function AccountNotice() {
     if (returnTo === null || safeReturnTo(returnTo) === null) return null;
     return (
         <p role="status" className="mb-4 border-4 border-cyan-arcade bg-card p-3 text-sm text-foreground">
-            You need an account to continue
+            {ACCOUNT_REQUIRED_MESSAGE}
         </p>
     );
 }
@@ -42,20 +44,21 @@ export default function LoginPage() {
     const { setUser } = useAuth();
     const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<FormValues>();
     const [ apiError, setApiError ] = useState<ApiError | null>(null);
+    const [ unverified, setUnverified ] = useState<string | null>(null);
     const secondsLeft = useRetryCountdown(apiError);
+    const failureMessage = apiError && loginFailureMessage(apiError);
 
     // The backend also knows the page saved at registration; its answer wins over the plain fallback.
-    async function destinationAfterLogin(returnTo: string | null, userPage: string): Promise<string> {
+    async function destinationAfterLogin(returnTo: string | null): Promise<string> {
         // An unsafe (external) returnTo is ignored in favour of the home page.
         const requested = returnTo === null ? null : safeReturnTo(returnTo) === null ? "/" : returnTo;
         try {
             const destination = await new UsersService(clientAuthProvider()).getSessionDestination(requested);
             if (destination.notice) toast(destination.notice);
-            const redirectTo = sanitizeReturnTo(destination.redirectTo);
-            return requested === null && redirectTo === "/" ? userPage : redirectTo;
+            return sanitizeReturnTo(destination.redirectTo);
         } catch {
             // Without the backend's answer, the page that was asked for (if it is safe) still works.
-            return returnTo === null ? userPage : sanitizeReturnTo(returnTo);
+            return sanitizeReturnTo(returnTo);
         }
     }
 
@@ -70,14 +73,16 @@ export default function LoginPage() {
 
     const onSubmit: SubmitHandler<FormValues> = async (data) => {
         setApiError(null);
+        setUnverified(null);
         try {
-            const user = await login(data.username, data.password);
+            await login(data.username, data.password);
             const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-            router.push(await destinationAfterLogin(returnTo, user?.uri ?? `/users/${data.username}`));
+            router.push(await destinationAfterLogin(returnTo));
         } catch (err) {
             clearCredentials();
             const failure = toApiError(err);
             setApiError(failure);
+            if (failure.code === LOGIN_UNVERIFIED) setUnverified(data.username);
             applyFieldErrors(failure, setError, FIELDS);
         }
     };
@@ -95,11 +100,18 @@ export default function LoginPage() {
                                 <AccountNotice/>
                             </Suspense>
                             <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-                                <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
+                                {failureMessage ? (
+                                    <p role="alert" className="border-4 border-primary bg-card p-3 text-left text-sm text-danger-text">
+                                        {failureMessage}
+                                    </p>
+                                ) : (
+                                    <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
+                                )}
                                 <div>
-                                    <Label htmlFor="username">Username</Label>
+                                    <Label htmlFor="username">Username or email</Label>
                                     <Input
                                         id="username"
+                                        autoComplete="username"
                                         {...register("username", { required: "Username is required" })}
                                     />
                                     {errors.username && (
@@ -112,6 +124,7 @@ export default function LoginPage() {
                                     <Input
                                         id="password"
                                         type="password"
+                                        autoComplete="current-password"
                                         {...register("password", {
                                             required: "Password is required"
                                         })}
@@ -129,6 +142,11 @@ export default function LoginPage() {
                                     {isSubmitting ? "logging in..." : "login"}
                                 </Button>
                             </form>
+                            {unverified !== null && (
+                                <div className="mt-6">
+                                    <ResendVerification key={unverified} identifier={unverified}/>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>

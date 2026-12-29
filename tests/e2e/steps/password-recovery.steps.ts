@@ -1,4 +1,5 @@
 import { Given, When } from '@cucumber/cucumber';
+import { expect } from '@playwright/test';
 import type { Route } from 'playwright';
 
 const CORS = {
@@ -17,7 +18,8 @@ Given('the reset link is accepted when the password is sent', async function () 
 });
 
 When('I ask for a reset link for {string}', async function (email: string) {
-  await this.page.getByLabel('Email').fill(email);
+  await expect(this.page).toHaveURL('http://localhost:3000/forgot-password');
+  await this.page.getByLabel('Email', { exact: true }).fill(email);
   await this.page.getByRole('button', { name: 'Send reset link' }).click();
 });
 

@@ -16,10 +16,15 @@ async function expectUserPage(page: Page, username: string) {
   await expect(page.locator('h1')).toContainText(username);
 }
 
+// After a login the visitor lands on the home page. The header is not checked: on a phone it is collapsed.
+async function expectLoggedIn(page: Page) {
+  await expect(page).toHaveURL('http://localhost:3000/');
+}
+
 async function loginAs(page: Page, username: string, password: string) {
   await openLoginPage(page);
   await submitLogin(page, username, password);
-  await expectUserPage(page, username);
+  await expectLoggedIn(page);
 }
 
 Given('I am logged in as a student', async function () {
@@ -72,6 +77,6 @@ Given('the registration is accepted and recorded', async function () {
 });
 
 Then(/^the registration should keep the return address "([^"]*)"$/, async function (returnTo: string) {
-  await expect(this.page.getByText('Check your inbox', { exact: false })).toBeVisible();
+  await expect(this.page.getByText('Check your email to verify your account')).toBeVisible();
   expect(this.registrationBody.returnTo).toBe(returnTo);
 });
