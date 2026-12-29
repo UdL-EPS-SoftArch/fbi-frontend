@@ -14,6 +14,7 @@ import { clientAuthProvider } from "@/lib/authProvider";
 import { storeCredentials } from "@/lib/credentials";
 import { useApiErrorRedirect } from "@/lib/useApiErrorRedirect";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
+import { DeleteAccountSection } from "./deleteAccountSection";
 
 type FormValues = { currentPassword: string; newPassword: string; confirmation: string };
 
@@ -119,6 +120,10 @@ export default function SecurityPage() {
                     </form>
                 </CardContent>
             </Card>
+
+            <div className="mt-12">
+                <DeleteAccountSection/>
+            </div>
         </main>
     );
 }

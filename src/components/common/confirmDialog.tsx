@@ -29,8 +29,10 @@ export type ConfirmDialogProps = {
     destructive?: boolean;
     /** When true the user has to type `itemName` before the confirm button is enabled. */
     requireTypedName?: boolean;
+    /** When true the user has to type their password, which `onConfirm` receives. */
+    requirePassword?: boolean;
     /** The dialog closes when this resolves; when it throws, the dialog stays open and shows why. */
-    onConfirm: () => void | Promise<void>;
+    onConfirm: (password: string) => void | Promise<void>;
 };
 
 /**
@@ -71,16 +73,19 @@ function ConfirmDialogBody({
     cancelLabel = "Cancel",
     destructive = false,
     requireTypedName = false,
+    requirePassword = false,
     onConfirm,
 }: ConfirmDialogProps) {
     const inputId = useId();
+    const passwordId = useId();
     const [typed, setTyped] = useState("");
+    const [password, setPassword] = useState("");
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // A ref, not only state: two clicks in the same tick both see the same render's `pending`.
     const running = useRef(false);
 
-    const nameMatches = !requireTypedName || typed === itemName;
+    const nameMatches = (!requireTypedName || typed === itemName) && (!requirePassword || password !== "");
 
     async function confirm() {
         if (running.current || !nameMatches) return;
@@ -88,7 +93,7 @@ function ConfirmDialogBody({
         setPending(true);
         setError(null);
         try {
-            await onConfirm();
+            await onConfirm(password);
             onOpenChange(false);
         } catch (failure) {
             setError(toApiError(failure).userMessage);
@@ -118,6 +123,20 @@ function ConfirmDialogBody({
                         value={typed}
                         onChange={(event) => setTyped(event.target.value)}
                         autoComplete="off"
+                        disabled={pending}
+                    />
+                </div>
+            )}
+
+            {requirePassword && (
+                <div className="grid gap-2">
+                    <Label htmlFor={passwordId}>Password</Label>
+                    <Input
+                        id={passwordId}
+                        type="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete="current-password"
                         disabled={pending}
                     />
                 </div>
