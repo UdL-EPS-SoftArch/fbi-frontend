@@ -15,8 +15,10 @@ import { UsersService } from "@/api/userApi";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { clearCredentials, storeCredentials } from "@/lib/credentials";
+import { LOGIN_UNVERIFIED, loginFailureMessage } from "@/lib/authMessages";
 import { safeReturnTo } from "@/lib/returnTo";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
+import { ResendVerification } from "./resendVerification";
 
 type FormValues = {
     username: string;
@@ -41,7 +43,9 @@ export default function LoginPage() {
     const { setUser } = useAuth();
     const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<FormValues>();
     const [ apiError, setApiError ] = useState<ApiError | null>(null);
+    const [ unverified, setUnverified ] = useState<string | null>(null);
     const secondsLeft = useRetryCountdown(apiError);
+    const failureMessage = apiError && loginFailureMessage(apiError);
 
     async function login(username: string, password: string) {
         const authorization = `Basic ${btoa(`${username}:${password}`)}`;
@@ -54,17 +58,17 @@ export default function LoginPage() {
 
     const onSubmit: SubmitHandler<FormValues> = async (data) => {
         setApiError(null);
+        setUnverified(null);
         try {
-            const user = await login(data.username, data.password);
+            await login(data.username, data.password);
             const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-            // An unsafe (external) returnTo is ignored in favour of the home page.
-            router.push(returnTo === null
-                ? user?.uri ?? `/users/${data.username}`
-                : safeReturnTo(returnTo) ?? "/");
+            // The page that asked for the login, or the home page; an unsafe (external) returnTo is ignored.
+            router.push(returnTo === null ? "/" : safeReturnTo(returnTo) ?? "/");
         } catch (err) {
             clearCredentials();
             const failure = toApiError(err);
             setApiError(failure);
+            if (failure.code === LOGIN_UNVERIFIED) setUnverified(data.username);
             applyFieldErrors(failure, setError, FIELDS);
         }
     };
@@ -82,11 +86,18 @@ export default function LoginPage() {
                                 <AccountNotice/>
                             </Suspense>
                             <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-                                <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
+                                {failureMessage ? (
+                                    <p role="alert" className="border-4 border-primary bg-card p-3 text-left text-sm text-danger-text">
+                                        {failureMessage}
+                                    </p>
+                                ) : (
+                                    <FormError error={apiError} shownFields={FIELDS} onRetry={handleSubmit(onSubmit)}/>
+                                )}
                                 <div>
-                                    <Label htmlFor="username">Username</Label>
+                                    <Label htmlFor="username">Username or email</Label>
                                     <Input
                                         id="username"
+                                        autoComplete="username"
                                         {...register("username", { required: "Username is required" })}
                                     />
                                     {errors.username && (
@@ -99,6 +110,7 @@ export default function LoginPage() {
                                     <Input
                                         id="password"
                                         type="password"
+                                        autoComplete="current-password"
                                         {...register("password", {
                                             required: "Password is required"
                                         })}
@@ -116,6 +128,11 @@ export default function LoginPage() {
                                     {isSubmitting ? "logging in..." : "login"}
                                 </Button>
                             </form>
+                            {unverified !== null && (
+                                <div className="mt-6">
+                                    <ResendVerification key={unverified} identifier={unverified}/>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>
