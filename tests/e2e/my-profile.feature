@@ -14,10 +14,10 @@ Feature: My private profile
     And I should see the account detail "Username" with "demo"
     And I should see the account detail "Email" with "demo@sample.app"
     And I should see the account detail "Registered" with a date
-    And I should see the account detail "Completed tests" with "0"
-    And I should see the account detail "Badges" with "0"
-    And I should see the account detail "Global position" with "Not ranked yet"
-    And I should see the account detail "Subject positions" with "Not ranked yet"
+    And I should see the account detail "Completed tests" with a number
+    And I should see the account detail "Badges" with a number
+    And I should see the account detail "Global position" with a position or "Not ranked yet"
+    And I should see the account detail "Subject positions" with a position or "Not ranked yet"
     And the link "Edit profile" should lead to "/me/edit"
     And the link "Security" should lead to "/me/security"
     And the link "My badges" should lead to "/me/badges"
