@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { safeReturnTo } from "@/lib/returnTo";
 import { applyFieldErrors } from "@/lib/applyFieldErrors";
 import { checkPassword } from "@/lib/passwordPolicy";
 import { useRetryCountdown } from "@/lib/useRetryCountdown";
@@ -48,7 +49,13 @@ export default function RegistrationPage() {
         try {
             // Field by field on purpose: the request never carries anything else
             // (no role or authorities: the backend always creates a student).
-            await registerUser({ username: data.username.trim(), email, password: data.password, acceptTerms: true });
+            // The backend keeps the page of this site the visitor came from until the first login.
+            const requested = new URLSearchParams(window.location.search).get("returnTo");
+            const returnTo = requested === null ? null : safeReturnTo(requested);
+            await registerUser({
+                username: data.username.trim(), email, password: data.password, acceptTerms: true,
+                ...(returnTo === null ? {} : { returnTo }),
+            });
             setRegisteredEmail(email);
         } catch (err) {
             const failure = toApiError(err);

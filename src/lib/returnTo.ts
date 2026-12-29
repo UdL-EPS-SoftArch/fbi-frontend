@@ -15,3 +15,8 @@ export const ACCOUNT_REQUIRED_MESSAGE = "You need an account to continue";
 export function registerPath(returnTo: string): string {
     return `/register?returnTo=${encodeURIComponent(returnTo)}`;
 }
+
+/** The page to open after logging in: `value` when it is a path of this site, the home page otherwise. */
+export function sanitizeReturnTo(value: string | null | undefined): string {
+    return (value != null ? safeReturnTo(value) : null) ?? "/";
+}
