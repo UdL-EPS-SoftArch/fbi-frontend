@@ -9,6 +9,7 @@ import { serverAuthProvider } from "@/lib/authProvider";
 import { requireUser } from "@/lib/guards";
 import { loadOnServer } from "@/lib/loadOnServer";
 import type { MyTest, TestStatus } from "@/types/test";
+import { TestVisibilitySwitch } from "./testVisibilitySwitch";
 
 export const metadata: Metadata = { title: "My tests" };
 
@@ -67,6 +68,9 @@ function MyTestCard({ test }: { test: MyTest }) {
                     <dd>{updatedAt ? <time dateTime={updatedAt}>{dateFormat.format(new Date(updatedAt))}</time> : "Unavailable"}</dd>
                 </div>
             </dl>
+            {status === "PUBLISHED" && editId && (
+                <TestVisibilitySwitch testId={editId} isPublic={isPublic}/>
+            )}
             {editId && (
                 <Button asChild size="sm" variant="outline" className="mt-auto self-start">
                     {status === "DRAFT"
